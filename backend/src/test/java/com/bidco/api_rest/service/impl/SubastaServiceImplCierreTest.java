@@ -14,6 +14,7 @@ import com.bidco.api_rest.service.contract.AvisoSubastaService;
 import com.bidco.api_rest.service.contract.CloudinaryService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -49,7 +50,8 @@ class SubastaServiceImplCierreTest {
         avisos = mock(AvisoSubastaService.class);
         Clock reloj = Clock.fixed(Instant.parse("2026-11-10T10:00:00Z"), ZoneId.of("Europe/Madrid"));
         servicio = new SubastaServiceImpl(subastaRepository, mock(SubastaMapper.class), mock(UsuarioMapper.class),
-                usuarioRepository, pujaRepository, mock(PujaMapper.class), mock(CloudinaryService.class), avisos, mock(ComentarioRepository.class), reloj);
+                usuarioRepository, pujaRepository, mock(PujaMapper.class), mock(CloudinaryService.class), avisos, mock(ComentarioRepository.class), reloj,
+                mock(PlatformTransactionManager.class));
 
         subasta = new Subasta();
         subasta.setSubastaNormal(true);

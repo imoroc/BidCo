@@ -31,8 +31,7 @@ public class SubastaController {
             @RequestPart("imagen") MultipartFile imagen,
             @RequestAttribute("authenticatedUserId") Long authenticatedUserId) {
         // El creador se determina desde el JWT y no desde el formulario.
-        subastaCreateDTO.setCreador(authenticatedUserId);
-        return subastaService.crearSubasta(subastaCreateDTO, imagen);
+        return subastaService.crearSubasta(authenticatedUserId, subastaCreateDTO, imagen);
     }
 
     @GetMapping("/{id}")

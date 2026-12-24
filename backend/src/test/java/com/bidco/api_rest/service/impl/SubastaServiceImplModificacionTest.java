@@ -17,6 +17,7 @@ import com.bidco.api_rest.service.contract.CloudinaryService;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -56,7 +57,7 @@ class SubastaServiceImplModificacionTest {
         Clock reloj = Clock.fixed(Instant.parse("2026-11-10T10:00:00Z"), ZoneId.of("Europe/Madrid"));
         servicio = new SubastaServiceImpl(subastaRepository, mock(SubastaMapper.class), mock(UsuarioMapper.class),
                 usuarioRepository, pujaRepository, mock(PujaMapper.class), mock(CloudinaryService.class),
-                avisos, comentarioRepository, reloj);
+                avisos, comentarioRepository, reloj, mock(PlatformTransactionManager.class));
 
         creador = new Usuario();
         creador.setUsuarioID(CREADOR);
