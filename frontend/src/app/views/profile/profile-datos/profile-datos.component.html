@@ -3,115 +3,130 @@
   <p>Gestiona tus datos, seguridad y saldo desde aquí.</p>
 </div>
 
+<app-aviso-demo #demo="avisoDemo"></app-aviso-demo>
+
 <section class="settings-card">
   <h3>Datos Básicos</h3>
-  <form (ngSubmit)="saveChanges()" class="settings-form">
-    
+  <form (ngSubmit)="saveChanges(datosForm)" #datosForm="ngForm" class="settings-form">
+    <fieldset class="grupo-campos" [disabled]="demo.esDemo()">
+
     <div class="form-grid">
       <div class="input-group">
         <label for="nombreUsuario">Nombre de usuario</label>
-        <input type="text" id="nombreUsuario" [(ngModel)]="user.nombreUsuario" name="nombreUsuario" required />
+        <input type="text" id="nombreUsuario" [(ngModel)]="user.nombreUsuario" name="nombreUsuario" required maxlength="50" autocomplete="username"
+          appCampo [appNombreUsuario]="guardado.nombreUsuario" #campoUsuario="ngModel" aria-describedby="nombreUsuario-ayuda nombreUsuario-error" />
+        <small id="nombreUsuario-ayuda">{{ ayudaUsuario }}</small>
+        <app-error-campo [campo]="campoUsuario"></app-error-campo>
       </div>
       <div class="input-group">
         <label for="correoElectronico">Correo electrónico</label>
-        <input type="email" id="correoElectronico" [(ngModel)]="user.correoElectronico" name="correoElectronico" required />
+        <input type="email" id="correoElectronico" [(ngModel)]="user.correoElectronico" name="correoElectronico" required email maxlength="254" autocomplete="email"
+          appCampo #campoCorreo="ngModel" aria-describedby="correoElectronico-error" />
+        <app-error-campo [campo]="campoCorreo"></app-error-campo>
       </div>
     </div>
 
-    @if (!isExpert && cambiaElCorreo) {
+    @if (cambiaElCorreo) {
       <div class="input-group">
         <label for="contrasenaParaCorreo">Contraseña actual (para confirmar el cambio de correo)</label>
-        <input type="password" id="contrasenaParaCorreo" [(ngModel)]="contrasenaParaCorreo" name="contrasenaParaCorreo" autocomplete="current-password" required />
+        <input type="password" id="contrasenaParaCorreo" [(ngModel)]="contrasenaParaCorreo" name="contrasenaParaCorreo" autocomplete="current-password" required
+          appCampo #campoConfirmar="ngModel" aria-describedby="contrasenaParaCorreo-error" />
+        <app-error-campo [campo]="campoConfirmar"></app-error-campo>
       </div>
     }
 
-    @if (!isExpert) {
-      <div class="form-grid">
-        <div class="input-group">
-          <label for="ciudad">Ciudad</label>
-          <input type="text" id="ciudad" [(ngModel)]="user.ciudad" name="ciudad" required />
-        </div>
-        <div class="input-group">
-          <label for="codigoPostal">Código Postal</label>
-          <input type="text" id="codigoPostal" [(ngModel)]="user.codigoPostal" name="codigoPostal" required />
-        </div>
+    <div class="form-grid">
+      <div class="input-group">
+        <label for="ciudad">Ciudad</label>
+        <input type="text" id="ciudad" [(ngModel)]="user.ciudad" name="ciudad" required maxlength="100" autocomplete="address-level2"
+          appCampo #campoCiudad="ngModel" aria-describedby="ciudad-error" />
+        <app-error-campo [campo]="campoCiudad"></app-error-campo>
       </div>
-
-      <div class="form-grid address-grid">
-        <div class="input-group span-2">
-          <label for="calle">Calle</label>
-          <input type="text" id="calle" [(ngModel)]="user.calle" name="calle" required />
-        </div>
-        <div class="input-group">
-          <label for="numeroPiso">Número</label>
-          <input type="number" id="numeroPiso" [(ngModel)]="user.numeroPiso" name="numeroPiso" required />
-        </div>
-        <div class="input-group">
-          <label for="letraPiso">Letra (Opcional)</label>
-          <input type="text" id="letraPiso" [(ngModel)]="user.letraPiso" name="letraPiso" />
-        </div>
+      <div class="input-group">
+        <label for="codigoPostal">Código Postal</label>
+        <input type="text" id="codigoPostal" [(ngModel)]="user.codigoPostal" name="codigoPostal" required maxlength="20" autocomplete="postal-code"
+          appCampo #campoPostal="ngModel" aria-describedby="codigoPostal-error" />
+        <app-error-campo [campo]="campoPostal"></app-error-campo>
       </div>
+    </div>
 
-      <input type="hidden" [(ngModel)]="user.pais" name="pais" />
-      <input type="hidden" [(ngModel)]="user.saldo" name="saldo" />
-      <input type="hidden" [(ngModel)]="user.puntos" name="puntos" />
-    }
+    <div class="form-grid address-grid">
+      <div class="input-group span-2">
+        <label for="calle">Calle</label>
+        <input type="text" id="calle" [(ngModel)]="user.calle" name="calle" required maxlength="255" autocomplete="address-line1"
+          appCampo #campoCalle="ngModel" aria-describedby="calle-error" />
+        <app-error-campo [campo]="campoCalle"></app-error-campo>
+      </div>
+      <div class="input-group">
+        <label for="numeroPiso">Número</label>
+        <input type="number" id="numeroPiso" [(ngModel)]="user.numeroPiso" name="numeroPiso" required min="0" inputmode="numeric" autocomplete="off"
+          appCampo #campoNumero="ngModel" aria-describedby="numeroPiso-error" />
+        <app-error-campo [campo]="campoNumero"></app-error-campo>
+      </div>
+      <div class="input-group">
+        <label for="letraPiso">Letra (Opcional)</label>
+        <input type="text" id="letraPiso" [(ngModel)]="user.letraPiso" name="letraPiso" maxlength="10" autocomplete="off" />
+      </div>
+    </div>
 
     <div class="form-actions">
-      @if (updateMessage) { <span class="msg-success">{{ updateMessage }}</span> }
-      @if (errorMessage) { <span class="msg-error">{{ errorMessage }}</span> }
-      @if (!isExpert) { <button type="submit" class="btn-primary">Guardar Cambios</button> }
+      <span class="msg-success" role="status">{{ updateMessage }}</span>
+      @if (errorMessage) { <span class="msg-error" role="alert">{{ errorMessage }}</span> }
+      <button type="submit" class="btn-primary" [disabled]="envioDatos.enCurso()">{{ envioDatos.enCurso() ? 'Guardando…' : 'Guardar Cambios' }}</button>
     </div>
+    </fieldset>
   </form>
 </section>
 
-@if (!isExpert) {
-  <section class="settings-card">
-    <h3>Seguridad y Contraseña</h3>
-    <form (ngSubmit)="updatePassword()" class="settings-form">
-      <div class="form-grid">
-        <div class="input-group">
-          <label for="currentPassword">Contraseña actual</label>
-          <input type="password" id="currentPassword" [(ngModel)]="currentPassword" name="currentPassword" required />
-        </div>
-        <div class="input-group">
-          <label for="newPassword">Nueva contraseña</label>
-          <input type="password" id="newPassword" [(ngModel)]="newPassword" name="newPassword" required />
-        </div>
-        <div class="input-group">
-          <label for="confirmPassword">Confirmar nueva contraseña</label>
-          <input type="password" id="confirmPassword" [(ngModel)]="confirmPassword" name="confirmPassword" required />
-        </div>
+<section class="settings-card">
+  <h3>Seguridad y Contraseña</h3>
+  <form (ngSubmit)="updatePassword()" class="settings-form">
+    <fieldset class="grupo-campos" [disabled]="demo.esDemo()">
+    <div class="form-grid">
+      <div class="input-group">
+        <label for="currentPassword">Contraseña actual</label>
+        <input type="password" id="currentPassword" [(ngModel)]="currentPassword" name="currentPassword" autocomplete="current-password" required />
       </div>
-      
-      <div class="form-actions">
-        @if (updatePasswdMessage) { <span class="msg-success">{{ updatePasswdMessage }}</span> }
-        @if (errorPasswdMessage) { <span class="msg-error">{{ errorPasswdMessage }}</span> }
-        <button type="submit" class="btn-primary">Cambiar Contraseña</button>
+      <div class="input-group">
+        <label for="newPassword">Nueva contraseña</label>
+        <input type="password" id="newPassword" [(ngModel)]="newPassword" name="newPassword" autocomplete="new-password" required
+          appCampo appContrasenaNueva #campoNueva="ngModel" aria-describedby="newPassword-ayuda newPassword-error" />
+        <small id="newPassword-ayuda">{{ ayudaContrasena }}</small>
+        <app-error-campo [campo]="campoNueva"></app-error-campo>
       </div>
-    </form>
-  </section>
-}
+      <div class="input-group">
+        <label for="confirmPassword">Confirmar nueva contraseña</label>
+        <input type="password" id="confirmPassword" [(ngModel)]="confirmPassword" name="confirmPassword" autocomplete="new-password" required />
+      </div>
+    </div>
 
-@if (!isExpert) {
-  <section class="settings-card wallet-card">
-    <div class="wallet-info">
-      <h3>Mi Billetera</h3>
-      <div class="balance-display">
-        <span class="balance-label">Saldo Disponible</span>
-        <span class="balance-amount">{{ user.saldo | currency:'EUR':'symbol':'1.0-2' }}</span>
+    <div class="form-actions">
+      <span class="msg-success" role="status">{{ updatePasswdMessage }}</span>
+      @if (errorPasswdMessage) { <span class="msg-error" role="alert">{{ errorPasswdMessage }}</span> }
+      <button type="submit" class="btn-primary" [disabled]="envioContrasena.enCurso()">{{ envioContrasena.enCurso() ? 'Cambiando…' : 'Cambiar Contraseña' }}</button>
+    </div>
+    </fieldset>
+  </form>
+</section>
+
+<section class="settings-card wallet-card">
+  <div class="wallet-info">
+    <h3>Mi Billetera</h3>
+    <div class="balance-display">
+      <span class="balance-label">Saldo Disponible</span>
+      <span class="balance-amount">{{ guardado.saldo | currency:'EUR':'symbol':'1.0-2' }}</span>
+    </div>
+  </div>
+
+  <div class="wallet-action">
+    <form (ngSubmit)="recargarSaldo()" class="recharge-form">
+      <div class="input-group">
+        <label for="cantidadRecarga">Añadir fondos (€)</label>
+        <input type="number" id="cantidadRecarga" [(ngModel)]="cantidadRecarga" name="cantidadRecarga" min="1" inputmode="decimal" autocomplete="off" placeholder="Ej: 50" required />
       </div>
-    </div>
-    
-    <div class="wallet-action">
-      <form (ngSubmit)="recargarSaldo()" class="recharge-form">
-        <div class="input-group">
-          <label for="cantidadRecarga">Añadir fondos (€)</label>
-          <input type="number" id="cantidadRecarga" [(ngModel)]="cantidadRecarga" name="cantidadRecarga" min="1" placeholder="Ej: 50" required />
-        </div>
-        <button type="submit" class="btn-primary btn-recharge">+ Recargar</button>
-      </form>
-      @if (recargaMessage) { <div class="msg-success center-msg">{{ recargaMessage }}</div> }
-    </div>
-  </section>
-}
+      <button type="submit" class="btn-primary btn-recharge" [disabled]="envioRecarga.enCurso()">{{ envioRecarga.enCurso() ? 'Recargando…' : '+ Recargar' }}</button>
+    </form>
+    <div class="msg-success center-msg" role="status">{{ recargaMessage }}</div>
+    @if (errorRecarga) { <div class="msg-error center-msg" role="alert">{{ errorRecarga }}</div> }
+  </div>
+</section>

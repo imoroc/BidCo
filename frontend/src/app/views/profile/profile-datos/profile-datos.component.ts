@@ -1,25 +1,36 @@
-import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
+import { AvisoDemoComponent } from '../../../components/aviso-demo/aviso-demo.component';
+import { CampoDirective, ErrorCampoComponent } from '../../../components/error-campo/error-campo.component';
+import { ContrasenaNuevaDirective, NombreUsuarioDirective } from '../../../directives/credenciales.directive';
 import { AuthService, UsuarioResponse } from '../../../services/auth.service';
-import { UserService, UsuarioUpdate } from '../../../services/user.service';
-import { AuthExpertService } from '../../../services/auth.expert.service';
+import { UserService } from '../../../services/user.service';
 import { SesionStore } from '../../../services/sesion.store';
+import { AYUDA_CONTRASENA, AYUDA_USUARIO, errorContrasena } from '../../../utils/credenciales';
+import { EnvioUnico } from '../../../utils/envio';
+import { mensajeDeError } from '../../../utils/errores-api';
 
 @Component({
   selector: 'app-profile-datos',
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [
+    CommonModule, FormsModule, AvisoDemoComponent, CampoDirective, ErrorCampoComponent,
+    ContrasenaNuevaDirective, NombreUsuarioDirective
+  ],
   templateUrl: './profile-datos.component.html',
   styleUrls: ['./profile-datos.component.css']
 })
 export class ProfileDatosComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Lo que se edita en el formulario. */
   user: UsuarioResponse = {
     usuarioID: 0,
     nombreUsuario: '',
     correoElectronico: '',
-    contrasena: '',
     ciudad: '',
     codigoPostal: '',
     calle: '',
@@ -29,65 +40,60 @@ export class ProfileDatosComponent implements OnInit {
     saldo: 0,
     puntos: 0,
   };
+  /** Lo último que ha enviado el servidor. */
+  guardado: UsuarioResponse = this.user;
+
+  readonly ayudaUsuario = AYUDA_USUARIO;
+  readonly ayudaContrasena = AYUDA_CONTRASENA;
 
   /** Cambiar el correo pide la contraseña: con él se podría restablecer y quedarse con la cuenta. */
-  private correoGuardado = '';
   contrasenaParaCorreo = '';
 
   get cambiaElCorreo(): boolean {
-    return (this.user.correoElectronico ?? '').toLowerCase() !== this.correoGuardado.toLowerCase();
+    return (this.user.correoElectronico ?? '').toLowerCase() !== (this.guardado.correoElectronico ?? '').toLowerCase();
   }
 
+  readonly envioDatos = new EnvioUnico();
   updateMessage: string = '';
   errorMessage: string = '';
 
-  // Variables para cambio de contraseña
+  readonly envioContrasena = new EnvioUnico();
   currentPassword: string = '';
   newPassword: string = '';
   confirmPassword: string = '';
-  isExpert = false;
+  updatePasswdMessage: string = '';
+  errorPasswdMessage: string = '';
 
-  constructor(private authService: AuthService, private expertAuthService: AuthExpertService, private userService: UserService, private sesion: SesionStore) {}
+  readonly envioRecarga = new EnvioUnico();
+  cantidadRecarga: number | null = null;
+  recargaMessage: string = '';
+  errorRecarga: string = '';
+
+  constructor(private authService: AuthService, private userService: UserService, private sesion: SesionStore) {}
 
   ngOnInit() {
-    var storedUser;
-    //Comprobamos si un experto ha iniciado sesion
-    this.expertAuthService.isLoggedIn$.subscribe((estado) => {
-        this.isExpert = estado;
-        if (estado) storedUser = this.sesion.perfilExperto();
-        else storedUser = this.sesion.perfilUsuario();
+    this.authService.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(usuario => {
+      if (usuario) this.recibir(usuario);
     });
-
-    
-    // Si hay usuario almacenado pero falta información
-    if (storedUser) {
-      this.user = JSON.parse(storedUser);
-      this.correoGuardado = this.user.correoElectronico ?? '';
-      if (!this.user.nombreUsuario) { // Verifica un campo obligatorio
-        this.loadUserFromBackend();
-      }
-    } else {
-      this.loadUserFromBackend();
-    }
-  }
-  
-  private loadUserFromBackend() {
-    const userId = this.authService.currentUser.value?.usuarioID;
-    if (userId) {
-      this.userService.getUserById(userId).subscribe({
-        next: (user) => {
-          this.user = user;
-          this.correoGuardado = user.correoElectronico;
-          this.authService.setUser(user);
-        },
-        error: (err) => console.error('Error cargando usuario:', err)
-      });
-    }
   }
 
-  saveChanges() {
+  /** El perfil se refresca solo (al abrir la web, tras pujar...): no debe pisar lo que se está escribiendo. */
+  private recibir(usuario: UsuarioResponse) {
+    const sinEditar = JSON.stringify(this.user) === JSON.stringify(this.guardado);
+    this.guardado = { ...usuario };
+    if (sinEditar) this.user = { ...usuario };
+  }
+
+  saveChanges(form?: NgForm) {
+    this.updateMessage = '';
+    this.errorMessage = '';
+    if (form?.invalid) {
+      form.control.markAllAsTouched();
+      this.errorMessage = 'Revisa los campos marcados.';
+      return;
+    }
     const updatedData = {
-      nombreUsuario: this.user.nombreUsuario,
+      nombreUsuario: this.user.nombreUsuario === this.guardado.nombreUsuario ? this.user.nombreUsuario : this.user.nombreUsuario.trim(),
       correoElectronico: this.user.correoElectronico,
       ciudad: this.user.ciudad,
       codigoPostal: this.user.codigoPostal,
@@ -96,69 +102,71 @@ export class ProfileDatosComponent implements OnInit {
       letraPiso: this.user.letraPiso,
       ...(this.cambiaElCorreo ? { contrasenaActual: this.contrasenaParaCorreo } : {})
     };
-    this.errorMessage = '';
-  
-    this.userService.updateUser(this.user.usuarioID, updatedData).subscribe({
+
+    this.envioDatos.enviar(() => this.userService.updateUser(this.user.usuarioID, updatedData), {
       next: (response) => {
-        this.authService.setUser(response);
-        this.correoGuardado = response.correoElectronico;
+        this.user = { ...response };
+        this.guardado = { ...response };
+        this.authService.guardarPerfil(response);
         this.contrasenaParaCorreo = '';
         this.updateMessage = '¡Datos actualizados!';
         setTimeout(() => this.updateMessage = '', 3000);
       },
-      error: (error) => {
-        this.errorMessage = (error.error?.message || 'Error desconocido');
-      }
+      error: (error) => this.errorMessage = mensajeDeError(error, 'No se han podido guardar los cambios. Inténtalo de nuevo.')
     });
   }
-  
-  updatePasswdMessage: string = '';
-  errorPasswdMessage: string = '';
 
   updatePassword() {
-    if (this.newPassword !== this.confirmPassword) {
-      this.errorPasswdMessage = 'Las contraseñas no coinciden.';
+    this.updatePasswdMessage = '';
+    this.errorPasswdMessage = this.errorDeContrasena();
+    if (this.errorPasswdMessage) {
       return;
     }
-  
-    this.userService.updatePassword(this.user.usuarioID, {
+
+    this.envioContrasena.enviar(() => this.userService.updatePassword(this.user.usuarioID, {
       currentPassword: this.currentPassword,
       newPassword: this.newPassword
-    }).subscribe({
+    }), {
       next: ({ token }) => {
         // El token anterior ya no vale: se guarda el nuevo para no perder la sesión en este dispositivo.
-        this.sesion.guardarTokenUsuario(token);
+        this.sesion.renovarToken('user', token);
         this.updatePasswdMessage = '¡Contraseña actualizada correctamente!';
         setTimeout(() => this.updatePasswdMessage = '', 3000);
         this.currentPassword = '';
         this.newPassword = '';
         this.confirmPassword = '';
       },
-      error: (error) => {
-        this.errorPasswdMessage = error.message || 'Error al cambiar la contraseña';
-        setTimeout(() => this.errorPasswdMessage = '', 5000); 
-      }
+      error: (error) => this.errorPasswdMessage = mensajeDeError(error, 'No se ha podido cambiar la contraseña. Inténtalo de nuevo.')
     });
   }
 
-  cantidadRecarga: number = 0;
-  recargaMessage: string = '';
+  private errorDeContrasena(): string {
+    if (!this.currentPassword) {
+      return 'Escribe tu contraseña actual.';
+    }
+    if (this.newPassword !== this.confirmPassword) {
+      return 'Las contraseñas no coinciden.';
+    }
+    return errorContrasena(this.newPassword) ?? '';
+  }
 
   recargarSaldo() {
-    if (this.cantidadRecarga > 0) {
-      this.userService.recargarSaldo(this.user.usuarioID, this.cantidadRecarga).subscribe({
-        next: (nuevoSaldo) => {
-          this.user.saldo = nuevoSaldo;
-          this.authService.setUser(this.user);
-          this.recargaMessage = '¡Saldo recargado correctamente!';
-          this.cantidadRecarga = 0;
-          setTimeout(() => this.recargaMessage = '', 5000);
-        },
-        error: () => {
-          this.recargaMessage = 'Error al recargar saldo.';
-          setTimeout(() => this.recargaMessage = '', 5000);
-        }
-      });
+    const cantidad = this.cantidadRecarga;
+    this.recargaMessage = '';
+    this.errorRecarga = '';
+    if (!cantidad || cantidad <= 0) {
+      this.errorRecarga = 'Indica una cantidad mayor que cero.';
+      return;
     }
-}
+    this.envioRecarga.enviar(() => this.userService.recargarSaldo(this.user.usuarioID, cantidad), {
+      next: (saldo) => {
+        // Solo cambia el saldo: lo que haya a medio escribir en el formulario no está guardado.
+        this.authService.guardarPerfil({ ...this.guardado, saldo });
+        this.recargaMessage = '¡Saldo recargado correctamente!';
+        this.cantidadRecarga = null;
+        setTimeout(() => this.recargaMessage = '', 5000);
+      },
+      error: (error) => this.errorRecarga = mensajeDeError(error, 'No se ha podido recargar el saldo. Inténtalo de nuevo.')
+    });
+  }
 }
