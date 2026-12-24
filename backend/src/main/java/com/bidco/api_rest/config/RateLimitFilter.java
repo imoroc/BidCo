@@ -19,8 +19,7 @@ import java.util.regex.Pattern;
  * CORS y antes de la autenticación, de modo que el 429
  * también llega legible al navegador.
  *
- * <p>La IP se toma de {@code getRemoteAddr()}; con {@code server.forward-headers-strategy=framework}
- * es la del cliente real detrás del proxy de la plataforma.
+ * <p>La IP se toma de {@code getRemoteAddr()}, que {@link IpClienteFilter} deja con la del cliente real.
  */
 public class RateLimitFilter extends OncePerRequestFilter {
 

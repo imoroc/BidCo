@@ -18,10 +18,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>El estado vive en memoria. Con varias instancias de la API cada una cuenta
  *       por separado, así que el límite efectivo sería de {@link #MAX_FAILURES} por instancia.</li>
  *   <li>Se pierde al reiniciar o redesplegar la aplicación, lo que reinicia los contadores.</li>
- *   <li>La clave incluye la dirección remota. La aplicación activa
- *       {@code server.forward-headers-strategy=framework} para recibir la IP real tras el
- *       proxy de la plataforma; si se despliega en otro entorno hay que mantenerlo, porque
- *       si no todos los clientes compartirían la misma clave.</li>
+ *   <li>La clave incluye la dirección remota, que resuelve {@link IpClienteFilter}. Detrás de un proxy distinto
+ *       del de Render hay que indicar su cabecera en {@code CLIENT_IP_HEADER}; si no, los clientes pueden
+ *       acabar compartiendo clave.</li>
  * </ul>
  * Si se escala a más de una instancia, habría que mover el contador a un almacén
  * compartido (por ejemplo Redis o la propia base de datos).
