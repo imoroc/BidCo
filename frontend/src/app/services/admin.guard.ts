@@ -1,22 +1,18 @@
-import { Injectable } from '@angular/core';
-import { CanActivate, Router } from '@angular/router';
-import { AuthService } from '../services/auth.service';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { catchError, map, of } from 'rxjs';
 
-@Injectable({ providedIn: 'root' })
-export class AdminGuard implements CanActivate {
-  constructor(
-    private auth: AuthService,
-    private router: Router
-  ) {}
+import { AdminService } from './admin.service';
 
-  canActivate(): boolean {
-    // Leemos el rol directamente del BehaviorSubject expuesto como observable
-    // Para acceso síncrono usamos el valor actual del subject
-    const currentRole = this.auth.getCurrentRole();
-    if (currentRole === 'admin') {
-      return true;
-    }
-    this.router.navigateByUrl('/admin/login');
-    return false;
+/** Exige sesión de administración. Tras recargar la página se le pregunta al servidor, que es quien la guarda. */
+export const adminGuard: CanActivateFn = () => {
+  const admin = inject(AdminService);
+  const acceso = inject(Router).createUrlTree(['/admin/login']);
+  if (admin.sesionAbierta()) {
+    return true;
   }
-}
+  return admin.comprobarSesion().pipe(
+    map(abierta => abierta || acceso),
+    catchError(() => of(acceso))
+  );
+};

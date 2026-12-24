@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, HostListener, ElementRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, ElementRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive, Router } from '@angular/router';
 
 import { FormsModule } from '@angular/forms';
@@ -20,7 +21,8 @@ import { SesionActivaService } from '../../services/sesion-activa.service';
   styleUrls: ['./header.component.css']
 })
 export class HeaderComponent {
-    private readonly sesionActiva = inject(SesionActivaService);
+  private readonly sesionActiva = inject(SesionActivaService);
+  private readonly destroyRef = inject(DestroyRef);
   isDropdownOpen = false;
   isUserMenuOpen = false;
   isExamplesDropdownOpen = false;
@@ -47,7 +49,7 @@ export class HeaderComponent {
   }
 
   ngOnInit() {
-    this.sesionActiva.estado$.subscribe(({ conectado, esExperto }) => {
+    this.sesionActiva.estado$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ conectado, esExperto }) => {
         this.isLoggedIn = conectado;
         this.isExpert = esExperto;
     });
@@ -93,14 +95,6 @@ export class HeaderComponent {
     this.authService.logout();
     this.expertAuthService.logout();
     this.router.navigateByUrl('/auction');
-  }
-
-  loginUser() {
-    this.authService.setUserRole('user');
-  }
-
-  loginExpert() {
-    this.authService.setUserRole('expert');
   }
 
     onSearch() {
