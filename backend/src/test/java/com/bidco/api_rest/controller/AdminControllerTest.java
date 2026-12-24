@@ -45,6 +45,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AdminControllerTest {
 
     private static final int FALLOS_MAXIMOS = 5;
+    private static final String SORTEO = "{\"nombreArticulo\":\"Reloj\",\"descripcion\":\"De pared\",\"categoria\":\"hogar\","
+            + "\"fechaInicio\":\"2026-11-11\",\"fechaFin\":\"2026-12-01\",\"puntosNecesarios\":10}";
 
     private final String contrasena = "a".repeat(12);
 
@@ -185,7 +187,7 @@ class AdminControllerTest {
                 new byte[]{1, 2, 3});
 
         mvc.perform(multipart("/api/admin/sorteos")
-                        .file(parteSorteo("{\"nombreArticulo\":\"Reloj\",\"puntosNecesarios\":10}"))
+                        .file(parteSorteo(SORTEO))
                         .file(imagen))
                 .andExpect(status().isOk());
 
@@ -199,7 +201,7 @@ class AdminControllerTest {
     @Test
     void crearUnSorteoSinImagenEsValido() throws Exception {
         mvc.perform(multipart("/api/admin/sorteos")
-                        .file(parteSorteo("{\"nombreArticulo\":\"Reloj\",\"puntosNecesarios\":10}")))
+                        .file(parteSorteo(SORTEO)))
                 .andExpect(status().isOk());
 
         ArgumentCaptor<SorteoCreateDTO> dto = ArgumentCaptor.forClass(SorteoCreateDTO.class);
@@ -213,7 +215,7 @@ class AdminControllerTest {
                 .when(adminService).createSorteo(any(), any());
 
         mvc.perform(multipart("/api/admin/sorteos")
-                        .file(parteSorteo("{\"nombreArticulo\":\"Reloj\",\"puntosNecesarios\":10}")))
+                        .file(parteSorteo(SORTEO)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("No autenticado como admin"));
     }
@@ -249,5 +251,15 @@ class AdminControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"motivo\":\"x\"}"))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void crearUnSorteoSinPuntosDevuelve400SinLlegarAlServicio() throws Exception {
+        mvc.perform(multipart("/api/admin/sorteos")
+                        .file(parteSorteo(SORTEO.replace("10}", "null}"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.puntosNecesarios").exists());
+
+        verifyNoInteractions(adminService);
     }
 }
