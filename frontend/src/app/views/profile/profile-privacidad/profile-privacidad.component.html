@@ -11,7 +11,7 @@
     <button type="button" class="btn-secondary" (click)="cargarPrivacidad()">Reintentar</button>
   </section>
 } @else if (!privacidad) {
-  <div class="loading-state" role="status">Cargando preferencias...</div>
+  <output class="loading-state">Cargando preferencias...</output>
 } @else {
   <section class="settings-card">
     <fieldset class="toggle-list grupo-campos" [disabled]="demo.esDemo()">

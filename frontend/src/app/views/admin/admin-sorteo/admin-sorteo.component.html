@@ -54,7 +54,7 @@
       <small id="sor-img-ayuda">JPG, PNG o WEBP. Máximo 8 MB.</small>
     </div>
 
-    @if (message) { <div class="alert-success" role="status">{{ message }}</div> }
+    @if (message) { <output class="alert-success">{{ message }}</output> }
     @if (errores.length > 0) {
       <div class="alert-error" role="alert">
         @for (error of errores; track error) { <p>{{ error }}</p> }

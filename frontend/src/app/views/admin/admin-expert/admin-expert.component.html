@@ -25,7 +25,7 @@
       <app-error-campo [campo]="campoContrasena"></app-error-campo>
     </div>
     
-    @if (message) { <div class="alert-success" role="status">{{ message }}</div> }
+    @if (message) { <output class="alert-success">{{ message }}</output> }
     @if (error) { <div class="alert-error" role="alert">{{ error }}</div> }
     @if (formularioInvalido) { <div class="alert-error" role="alert">Faltan datos o son inválidos. Revisa el formulario.</div> }
     

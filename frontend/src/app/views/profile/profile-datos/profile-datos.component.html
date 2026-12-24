@@ -70,7 +70,7 @@
     </div>
 
     <div class="form-actions">
-      <span class="msg-success" role="status">{{ updateMessage }}</span>
+      <output class="msg-success">{{ updateMessage }}</output>
       @if (errorMessage) { <span class="msg-error" role="alert">{{ errorMessage }}</span> }
       <button type="submit" class="btn-primary" [disabled]="envioDatos.enCurso()">{{ envioDatos.enCurso() ? 'Guardando…' : 'Guardar Cambios' }}</button>
     </div>
@@ -101,7 +101,7 @@
     </div>
 
     <div class="form-actions">
-      <span class="msg-success" role="status">{{ updatePasswdMessage }}</span>
+      <output class="msg-success">{{ updatePasswdMessage }}</output>
       @if (errorPasswdMessage) { <span class="msg-error" role="alert">{{ errorPasswdMessage }}</span> }
       <button type="submit" class="btn-primary" [disabled]="envioContrasena.enCurso()">{{ envioContrasena.enCurso() ? 'Cambiando…' : 'Cambiar Contraseña' }}</button>
     </div>
@@ -126,7 +126,7 @@
       </div>
       <button type="submit" class="btn-primary btn-recharge" [disabled]="envioRecarga.enCurso()">{{ envioRecarga.enCurso() ? 'Recargando…' : '+ Recargar' }}</button>
     </form>
-    <div class="msg-success center-msg" role="status">{{ recargaMessage }}</div>
+    <output class="msg-success center-msg">{{ recargaMessage }}</output>
     @if (errorRecarga) { <div class="msg-error center-msg" role="alert">{{ errorRecarga }}</div> }
   </div>
 </section>

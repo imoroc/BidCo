@@ -51,7 +51,7 @@
               <input type="password" id="repeat-password" name="repeatPassword" required autocomplete="new-password" [(ngModel)]="repeatPassword" appCampo #campoRepetir="ngModel" aria-describedby="repeatPassword-error">
               <app-error-campo [campo]="campoRepetir"></app-error-campo>
               @if (repeatPassword && password !== repeatPassword) {
-                <small class="campo-error" role="status">Las contraseñas no coinciden.</small>
+                <output class="campo-error">Las contraseñas no coinciden.</output>
               }
             </div>
           </div>

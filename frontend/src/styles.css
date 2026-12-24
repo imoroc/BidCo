@@ -453,7 +453,8 @@ img {
 
 .input-group textarea { resize: vertical; }
 
-.input-group small { font-size: var(--texto-xs); line-height: 1.4; color: var(--color-texto-suave); }
+.input-group small,
+.input-group .campo-error { font-size: var(--texto-xs); line-height: 1.4; color: var(--color-texto-suave); }
 .input-group .campo-error { font-weight: 600; color: var(--color-error-fuerte); }
 .campo-error:empty { display: none; }
 
@@ -541,6 +542,9 @@ img {
     font-size: var(--texto-sm);
     color: var(--color-texto-medio);
 }
+
+/* Mensajes de resultado: el navegador los pinta en línea */
+output { display: block; }
 
 /* --- Alertas --- */
 .alert-error,
