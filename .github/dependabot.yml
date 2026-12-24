@@ -1,4 +1,6 @@
 version: 2
+# Las versiones nuevas esperan una semana (cooldown): si una sale comprometida o defectuosa, suele retirarse antes.
+# Las actualizaciones de seguridad no esperan.
 updates:
   # ── Frontend (npm) ──────────────────────────────────────────
   - package-ecosystem: npm
@@ -7,6 +9,8 @@ updates:
       interval: weekly
       day: monday
       time: "09:00"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       angular-core:
@@ -55,6 +59,8 @@ updates:
       interval: weekly
       day: monday
       time: "09:00"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       spring-boot:
@@ -81,6 +87,8 @@ updates:
       interval: weekly
       day: monday
       time: "09:00"
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 3
     groups:
       github-actions:
