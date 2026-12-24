@@ -30,7 +30,7 @@
   background-color: var(--color-borde);
   border-radius: 34px;
   cursor: pointer;
-  transition: .3s cubic-bezier(0.2, 0, 0, 1);
+  transition: background-color .3s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .switch-slider:before {
@@ -39,7 +39,7 @@
   left: 3px; bottom: 3px;
   background-color: var(--color-sobre-oscuro);
   border-radius: 50%;
-  transition: .3s cubic-bezier(0.2, 0, 0, 1);
+  transition: transform .3s cubic-bezier(0.2, 0, 0, 1);
   box-shadow: var(--sombra-control);
 }
 
