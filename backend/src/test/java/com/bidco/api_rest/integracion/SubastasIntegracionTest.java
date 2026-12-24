@@ -129,8 +129,8 @@ class SubastasIntegracionTest {
     void lasDevolucionesSimultaneasNoPierdenSaldo() throws Exception {
         Long lider = usuario("1000");
         Long rival = usuario("100000");
-        Long vendedor = usuario("0");
         for (int i = 0; i < 10; i++) {
+            Long vendedor = usuario("0");
             Long primera = subasta(vendedor, true);
             Long segunda = subasta(vendedor, true);
             pujar(primera, lider, "100");

@@ -41,6 +41,7 @@ public class UsuarioServiceImpl implements UsuarioService {
 
     private static final long CUENTA_NUEVA = 0;
     private static final int MAX_CAMBIOS_DE_CORREO = 3;
+    private static final BigDecimal MAX_SALDO = new BigDecimal("1000000");
     private static final BigDecimal MAX_RECARGA = new BigDecimal("10000");
 
     private final UsuarioRepository usuarioRepository;
@@ -315,7 +316,11 @@ public class UsuarioServiceImpl implements UsuarioService {
         // Con bloqueo de fila para no perder recargas frente a pujas u otras recargas simultáneas.
         Usuario usuario = usuarioRepository.findByIdForUpdate(usuarioId)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
-        usuario.setSaldo(usuario.getSaldo().add(cantidad));
+        BigDecimal saldo = usuario.getSaldo().add(cantidad);
+        if (saldo.compareTo(MAX_SALDO) > 0) {
+            throw new IllegalArgumentException("El saldo no puede superar 1.000.000 €");
+        }
+        usuario.setSaldo(saldo);
         usuarioRepository.save(usuario);
         return usuario.getSaldo();
     }

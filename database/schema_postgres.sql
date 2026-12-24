@@ -26,7 +26,7 @@ CREATE TABLE usuario (
     nombre_usuario VARCHAR(255) NOT NULL UNIQUE,
     correo_electronico VARCHAR(255) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
-    saldo DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    saldo NUMERIC(14,2) NOT NULL DEFAULT 0.00,
     puntos INT NOT NULL DEFAULT 0,
     pais VARCHAR(255) NOT NULL,
     ciudad VARCHAR(255) NOT NULL,

@@ -122,6 +122,17 @@ class UsuarioServiceImplTest {
     }
 
     @Test
+    void recargarSaldoTieneUnMaximoAcumulado() {
+        Usuario usuario = new Usuario();
+        usuario.setSaldo(new BigDecimal("999990"));
+        when(usuarioRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(usuario));
+        BigDecimal deMas = new BigDecimal("10.01");
+
+        assertThrows(IllegalArgumentException.class, () -> service.recargarSaldo(1L, deMas));
+        assertEquals(new BigDecimal("1000000"), service.recargarSaldo(1L, BigDecimal.TEN));
+    }
+
+    @Test
     void recargarSaldoRechazaCantidadesNoPositivas() {
         assertThrows(IllegalArgumentException.class, () -> service.recargarSaldo(1L, BigDecimal.ZERO));
         verifyNoInteractions(usuarioRepository);
