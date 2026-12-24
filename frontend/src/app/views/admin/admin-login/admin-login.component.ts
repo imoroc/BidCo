@@ -1,10 +1,11 @@
-// src/app/admin/admin-login.component.ts
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { Router } from '@angular/router';
-import { AdminService } from '../../../services/admin.service';
-import { AuthService }  from '../../../services/auth.service';
-
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { switchMap } from 'rxjs';
+
+import { AdminService } from '../../../services/admin.service';
+import { EnvioUnico } from '../../../utils/envio';
+import { mensajeDeAcceso } from '../../../utils/errores-api';
 
 @Component({
   selector: 'app-admin-login',
@@ -18,21 +19,27 @@ export class AdminLoginComponent {
   username = '';
   password = '';
   error    = '';
+  /** El servidor aceptó las credenciales, pero el navegador no devuelve la cookie de sesión. */
+  cookieBloqueada = false;
+  readonly envio = new EnvioUnico();
 
-  constructor(
-    private adminSvc: AdminService,
-    private auth: AuthService,
-    private router: Router
-  ) {}
+  constructor(private adminSvc: AdminService, private router: Router) {}
 
   login() {
-    this.adminSvc.loginAdmin({ username: this.username, password: this.password, rol: false})
-      .subscribe({
-        next: () => {
-          this.auth.setUserRole('admin');
+    this.error = '';
+    this.cookieBloqueada = false;
+    this.envio.enviar(() => this.adminSvc.loginAdmin({ username: this.username.trim(), password: this.password, rol: false }).pipe(
+      // La API está en otro dominio: Safari y el modo incógnito descartan su cookie sin avisar.
+      switchMap(() => this.adminSvc.comprobarSesion())
+    ), {
+      next: abierta => {
+        if (abierta) {
           this.router.navigateByUrl('/admin');
-        },
-        error: err => this.error = err.message
-      });
+        } else {
+          this.cookieBloqueada = true;
+        }
+      },
+      error: err => this.error = mensajeDeAcceso(err)
+    });
   }
 }
