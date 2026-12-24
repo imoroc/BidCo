@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, inject
 import { FormsModule } from '@angular/forms';
 
 import { SubastaResponseDTO, SubastaService } from '../../services/auction.service';
+import { mensajeDeError } from '../../utils/errores-api';
 import { estaVencida } from '../../utils/fechas';
 
 type Modo = 'ninguno' | 'editando' | 'confirmando';
@@ -163,12 +164,12 @@ export class AccionesSubastaComponent {
   private fallar(err: { status?: number }) {
     this.enviando = false;
     this.modo = this.modo === 'editando' ? 'editando' : 'ninguno';
-    this.error = this.mensajeDeError(err);
+    // El servidor explica el motivo: hay pujas, ya ha cerrado o los puntos de crearla están gastados.
+    this.error = mensajeDeError(err, this.motivoHabitual(err));
   }
 
-  private mensajeDeError(err: { status?: number }): string {
+  private motivoHabitual(err: { status?: number }): string {
     switch (err?.status) {
-      case 0: return 'No se ha podido conectar con el servidor. Inténtalo de nuevo en unos minutos.';
       case 403: return 'Solo el creador de la subasta puede modificarla.';
       case 404: return 'La subasta ya no existe.';
       case 409: return 'Esta subasta ya tiene pujas o ha cerrado, y no se puede modificar.';
