@@ -18,7 +18,10 @@ import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from 
         }
       </div>
     } @else if (errorCarga) {
-      <p class="estado-listado estado-error" role="alert">No se han podido cargar los productos. Inténtalo de nuevo en unos instantes.</p>
+      <div class="estado-listado">
+        <p class="estado-error" role="alert">No se han podido cargar los productos.</p>
+        <button type="button" class="btn-secondary" (click)="reintentar.emit()">Reintentar</button>
+      </div>
     } @else if (total === 0 && ocultas > 0) {
       <div class="estado-listado" role="status">
         <p>Ahora mismo no hay nada en curso.</p>
@@ -96,4 +99,6 @@ export class EstadoListadoComponent {
   /** Elementos vencidos que el listado tiene ocultos; si hay y no queda nada, se ofrece verlos. */
   @Input() ocultas = 0;
   @Output() verOcultas = new EventEmitter<void>();
+  /** Se pide cargar de nuevo tras un error. */
+  @Output() reintentar = new EventEmitter<void>();
 }

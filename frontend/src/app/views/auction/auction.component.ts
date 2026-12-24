@@ -1,5 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 
 import { ListadoFiltrado, TAMANO_PAGINA } from '../../utils/listado-filtrado';
@@ -36,7 +37,8 @@ import { SesionActivaService } from '../../services/sesion-activa.service';
 
 export class AuctionComponent {
     private readonly sesionActiva = inject(SesionActivaService);
-    listado = new ListadoFiltrado<SubastaResponseDTO>(params => this.subastaService.getSubastasFiltradasNormal(params), inject(DestroyRef), s => s.fechaFinal, TAMANO_PAGINA);
+    private readonly destroyRef = inject(DestroyRef);
+    listado = new ListadoFiltrado<SubastaResponseDTO>(params => this.subastaService.getSubastasFiltradasNormal(params), this.destroyRef, s => s.fechaFinal, TAMANO_PAGINA);
     isLoggedIn = false;
     isExpert = false;
     saldoUser = 0;
@@ -45,12 +47,12 @@ export class AuctionComponent {
 
     ngOnInit() {
         //Comprobamos si un usuario tiene la sesion iniciada
-        this.sesionActiva.estado$.subscribe(({ conectado, esExperto }) => {
+        this.sesionActiva.estado$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ conectado, esExperto }) => {
             this.isLoggedIn = conectado;
             this.isExpert = esExperto;
         });
 
-        this.authService.currentUser$.subscribe((user) => {
+        this.authService.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((user) => {
             if (user) this.saldoUser = user.saldo ?? 0;
         })
 

@@ -118,5 +118,21 @@ describe('ListadoFiltrado', () => {
             expect(listado.errorCarga()).toBeFalse();
             expect(listado.items().length).toBe(3);
         });
+
+        it('reintentar repite lo que falló: el listado entero o solo la página siguiente', () => {
+            spyOn(console, 'error');
+            const fallo = throwError(() => ({ status: 500 }));
+            const listado = crearPaginado([fallo, of([activa, activa]), fallo, of([activa])]);
+            listado.cargar(filtro(false));
+            expect(listado.errorCarga()).toBeTrue();
+
+            listado.reintentar();
+            expect(listado.items().length).toBe(2);
+
+            listado.cargarMas();
+            listado.reintentar();
+            expect(llamadas.map(params => params.get('page'))).toEqual(['0', '0', '1', '1']);
+            expect(listado.items().length).toBe(3);
+        });
     });
 });
