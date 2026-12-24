@@ -140,6 +140,24 @@ class LoginRateLimiterTest {
         intentar("propia", null);
         intentarSinAcierto("otra", 1);
 
+        assertThrows(TooManyRequestsException.class, () -> intentar("nueva", null));
+    }
+
+    @Test
+    void unAtaqueRepartidoNoDejaFueraAQuienYaEntrabaDesdeSuDireccion() {
+        intentar("propia", null);
+        for (int i = 0; i < LoginRateLimiter.MAX_POR_CUENTA; i++) {
+            intentarSinAcierto("ip" + i, 1);
+        }
+
+        assertDoesNotThrow(() -> intentar("propia", null));
+        intentarSinAcierto("propia", LoginRateLimiter.MAX_FAILURES);
+        assertThrows(TooManyRequestsException.class, () -> intentar("propia", null));
+
+        reloj.avanzar(LoginRateLimiter.MEMORIA_DE_DIRECCION);
+        for (int i = 0; i < LoginRateLimiter.MAX_POR_CUENTA; i++) {
+            intentarSinAcierto("ip" + i, 1);
+        }
         assertThrows(TooManyRequestsException.class, () -> intentar("propia", null));
     }
 

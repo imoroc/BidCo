@@ -6,41 +6,13 @@ import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
-import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class RateLimitFilterTest {
 
     private static final int GENERAL_POR_MINUTO = 20;
-
-    /** Reloj que avanza solo cuando la prueba lo pide. */
-    private static final class RelojManual extends Clock {
-        private Instant ahora = Instant.parse("2026-11-10T10:00:00Z");
-
-        void avanzar(Duration duracion) {
-            ahora = ahora.plus(duracion);
-        }
-
-        @Override
-        public ZoneId getZone() {
-            return ZoneOffset.UTC;
-        }
-
-        @Override
-        public Clock withZone(ZoneId zone) {
-            return this;
-        }
-
-        @Override
-        public Instant instant() {
-            return ahora;
-        }
-    }
 
     private RelojManual reloj;
     private RateLimitFilter filtro;
@@ -182,13 +154,36 @@ class RateLimitFilterTest {
     }
 
     @Test
-    void elPingYElPreflightDeCorsNoCuentan() throws Exception {
+    void elPreflightDeCorsNoCuenta() throws Exception {
         for (int i = 0; i < GENERAL_POR_MINUTO * 2; i++) {
-            assertEquals(200, enviar("GET", "/api/ping", "10.0.0.1").getStatus());
             assertEquals(200, enviar("OPTIONS", "/api/usuarios", "10.0.0.1").getStatus());
         }
 
         assertEquals(200, enviar("GET", "/api/subastas", "10.0.0.1").getStatus());
+    }
+
+    @Test
+    void elPingCuentaComoCualquierOtraRuta() throws Exception {
+        for (int i = 0; i < GENERAL_POR_MINUTO; i++) {
+            assertEquals(200, enviar("GET", "/api/ping", "10.0.0.1").getStatus());
+        }
+
+        assertEquals(429, enviar("GET", "/api/ping", "10.0.0.1").getStatus());
+    }
+
+    @Test
+    void elRegistroTieneAdemasUnTopeDiario() throws Exception {
+        for (int i = 0; i < 15; i++) {
+            if (i % 5 == 0) {
+                reloj.avanzar(Duration.ofMinutes(61));
+            }
+            assertEquals(200, enviar("POST", "/api/usuarios", "10.0.0.1").getStatus());
+        }
+        reloj.avanzar(Duration.ofMinutes(61));
+
+        assertEquals(429, enviar("POST", "/api/usuarios", "10.0.0.1").getStatus());
+        reloj.avanzar(Duration.ofDays(1));
+        assertEquals(200, enviar("POST", "/api/usuarios", "10.0.0.1").getStatus());
     }
 
     @Test

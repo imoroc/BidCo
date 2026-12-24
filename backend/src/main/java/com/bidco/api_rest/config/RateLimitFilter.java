@@ -14,8 +14,9 @@ import java.util.regex.Pattern;
 /**
  * Limita las peticiones a la API por dirección IP: un tope general para todas las rutas y topes más
  * estrictos para las que escriben datos o consumen recursos externos (registro, pujas, recarga de
- * saldo, subida de imágenes, restablecimiento y cambio de contraseña, y comentarios). La solicitud de
- * recuperación de contraseña se limita aparte, por correo e IP, en su controlador. Se ejecuta tras
+ * saldo, subida de imágenes, restablecimiento y cambio de contraseña, y comentarios). Una ruta puede tener varias
+ * reglas y tiene que cumplirlas todas. La solicitud de recuperación de contraseña se limita además por correo e IP en
+ * su controlador. Se ejecuta tras
  * CORS y antes de la autenticación, de modo que el 429
  * también llega legible al navegador.
  *
@@ -25,6 +26,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Duration MINUTO = Duration.ofMinutes(1);
     private static final Duration HORA = Duration.ofHours(1);
+    private static final Duration DIA = Duration.ofDays(1);
     private static final Duration CUARTO_DE_HORA = Duration.ofMinutes(15);
 
     record Regla(String nombre, String metodo, Pattern ruta, int maximo, Duration ventana) {
@@ -37,9 +39,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     static final List<Regla> REGLAS = List.of(
             // LoginRateLimiter cuenta por cuenta; esta regla frena a quien prueba una contraseña en muchas.
-            new Regla("acceso", "POST", Pattern.compile("^/api/(usuarios|trabajadores|admin)/login$"), 30, CUARTO_DE_HORA),
+            new Regla("acceso", "POST", Pattern.compile("^/api/((usuarios|trabajadores|admin)/login|usuarios/demo)$"), 30, CUARTO_DE_HORA),
             new Regla("perfil", "PUT", Pattern.compile("^/api/usuarios/\\d+$"), 20, HORA),
             new Regla("registro", "POST", Pattern.compile("^/api/usuarios$"), 5, HORA),
+            // Estas tres envían correos: el tope diario evita que una sola conexión gaste el cupo del proveedor.
+            new Regla("registro-dia", "POST", Pattern.compile("^/api/usuarios$"), 15, DIA),
+            new Regla("recuperar-dia", "POST", Pattern.compile("^/api/usuarios/recuperar-contrasena$"), 15, DIA),
+            new Regla("reenviar-dia", "POST", Pattern.compile("^/api/usuarios/\\d+/reenviar-verificacion$"), 10, DIA),
             new Regla("pujas", "POST", Pattern.compile("^/api/pujas(-sorteo)?$"), 30, MINUTO),
             new Regla("recarga", "PATCH", Pattern.compile("^/api/usuarios/\\d+/recargar-saldo$"), 10, HORA),
             new Regla("imagenes", "POST", Pattern.compile("^/api/(subastas|admin/sorteos)$"), 10, HORA),
@@ -64,9 +70,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !activo
-                || "OPTIONS".equalsIgnoreCase(request.getMethod())
-                || "/api/ping".equals(request.getRequestURI());
+        return !activo || "OPTIONS".equalsIgnoreCase(request.getMethod());
     }
 
     @Override
@@ -82,7 +86,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
             for (Regla regla : REGLAS) {
                 if (regla.aplica(metodo, ruta)) {
                     espera = limiter.tryAcquire(regla.nombre() + ":" + ip, regla.maximo(), regla.ventana());
-                    break;
+                    if (espera > 0) {
+                        RegistroSeguridad.sospechoso("limite-" + regla.nombre(), null, ip);
+                        break;
+                    }
                 }
             }
         }

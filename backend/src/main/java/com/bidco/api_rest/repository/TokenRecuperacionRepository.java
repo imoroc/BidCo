@@ -16,6 +16,12 @@ public interface TokenRecuperacionRepository extends JpaRepository<TokenRecupera
 
     Optional<TokenRecuperacion> findByTokenHash(String tokenHash);
 
+    /** Borra un token y devuelve cuántos había: 0 si ya se había usado. */
+    @Modifying
+    @Transactional
+    @Query("DELETE FROM TokenRecuperacion t WHERE t.tokenHash = :tokenHash")
+    int consumir(@Param("tokenHash") String tokenHash);
+
     @Modifying
     @Transactional
     @Query("DELETE FROM TokenRecuperacion t WHERE t.usuarioId = :usuarioId")

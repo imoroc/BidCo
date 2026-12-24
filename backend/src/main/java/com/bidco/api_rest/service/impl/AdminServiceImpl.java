@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 
 @Service
@@ -33,6 +34,7 @@ public class AdminServiceImpl implements AdminService {
     private final SubastaService subastaService;
     private final Clock clock;
     private static final Logger log = LoggerFactory.getLogger(AdminServiceImpl.class);
+    private static final Duration DURACION_MAXIMA_SORTEO = Duration.ofDays(365);
     private static final String CREDENCIALES_INCORRECTAS = "Credenciales incorrectas";
     private static final BCryptPasswordEncoder STATIC_ENCODER = new BCryptPasswordEncoder();
     private static final String DUMMY_HASH = STATIC_ENCODER.encode("contraseña-inexistente");
@@ -99,6 +101,10 @@ public class AdminServiceImpl implements AdminService {
                 || !fechaFin.isAfter(dto.getFechaInicio().atStartOfDay(clock.getZone()).toInstant())) {
             throw new IllegalArgumentException("Fecha inicio debe ser anterior a fin");
         }
+        Instant ahora = clock.instant();
+        if (!fechaFin.isAfter(ahora) || fechaFin.isAfter(ahora.plus(DURACION_MAXIMA_SORTEO))) {
+            throw new IllegalArgumentException("El sorteo debe cerrar entre ahora y dentro de un año");
+        }
 
         Sorteo sorteo = new Sorteo();
         sorteo.setNombreArticulo(dto.getNombreArticulo());
@@ -127,6 +133,7 @@ public class AdminServiceImpl implements AdminService {
 
         try {
             sorteoRepo.save(sorteo);
+            log.info("Sorteo {} creado por el administrador {}", sorteo.getSorteoID(), adminId);
         } catch (DataIntegrityViolationException e) {
             throw new IllegalArgumentException("Datos inválidos para sorteo", e);
         }

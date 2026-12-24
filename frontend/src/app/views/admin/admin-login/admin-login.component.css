@@ -3,3 +3,5 @@
 .auth-card { max-width: 420px; }
 .brand-title { font-size: 2rem; color: var(--color-texto-fuerte); }
 .alert-error { justify-content: center; text-align: center; }
+.cookie-bloqueada { display: grid; gap: var(--espacio-2); margin-bottom: var(--espacio-5); padding: var(--espacio-3) var(--espacio-4); font-size: var(--texto-sm); line-height: 1.5; color: var(--color-error-fuerte); background: var(--color-error-fondo); border: 1px solid var(--color-error-borde); border-radius: var(--radio-md); }
+.cookie-bloqueada ul { padding-left: var(--espacio-4); }

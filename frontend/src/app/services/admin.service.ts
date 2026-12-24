@@ -1,8 +1,7 @@
 // src/app/services/admin.service.ts
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, throwError } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { Observable, catchError, map, of, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 
 export interface AdminLoginDTO {
@@ -35,6 +34,10 @@ export class AdminService {
   // Cabecera exigida por el backend en las peticiones de administración (protección CSRF).
   private readonly adminHeaders = new HttpHeaders({ 'X-Requested-With': 'BidCo' });
 
+  /** La sesión vive en una cookie que el navegador no deja leer: aquí solo se anota si el servidor la ha aceptado. */
+  private readonly _sesionAbierta = signal(false);
+  readonly sesionAbierta = this._sesionAbierta.asReadonly();
+
   constructor(private http: HttpClient) {}
 
   loginAdmin(dto: AdminLoginDTO): Observable<void> {
@@ -42,13 +45,28 @@ export class AdminService {
       `${this.api}/login`,
       dto, 
       { withCredentials: true }
-    ).pipe(
-      catchError(err => throwError(() => new Error(err.error?.message || 'Login admin fallido')))
     );
+  }
+
+  /**
+   * Pregunta al servidor si la cookie de administración vale. Es false si no hay sesión o si el navegador no
+   * envía la cookie; cualquier otro fallo (sin red, servidor arrancando) se propaga.
+   */
+  comprobarSesion(): Observable<boolean> {
+    return this.http.get<void>(`${this.api}/sesion`, { withCredentials: true }).pipe(
+      map(() => true),
+      catchError(err => err?.status === 401 ? of(false) : throwError(() => err)),
+      tap(abierta => this._sesionAbierta.set(abierta))
+    );
+  }
+
+  olvidarSesion(): void {
+    this._sesionAbierta.set(false);
   }
 
   /** Cierra la sesión en el servidor: borrar solo el estado del navegador dejaría viva la cookie. */
   cerrarSesion(): Observable<void> {
+    this.olvidarSesion();
     return this.http.post<void>(`${this.api}/logout`, null, { withCredentials: true, headers: this.adminHeaders });
   }
 

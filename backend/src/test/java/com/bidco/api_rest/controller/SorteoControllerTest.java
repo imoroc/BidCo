@@ -42,7 +42,7 @@ class SorteoControllerTest {
 
     private static SorteoResponseDTO sorteo() {
         return new SorteoResponseDTO(6L, "Reloj", "Funciona", LocalDate.of(2026, 11, 1),
-                Instant.parse("2026-12-01T10:00:00Z"), 50, 0, 1L, null, "moda", null);
+                Instant.parse("2026-12-01T10:00:00Z"), 50, 0, 1L, null, "moda", false);
     }
 
     @Test

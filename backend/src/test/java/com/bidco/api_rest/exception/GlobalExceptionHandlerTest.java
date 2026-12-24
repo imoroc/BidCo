@@ -46,6 +46,21 @@ class GlobalExceptionHandlerTest {
             throw new MaxUploadSizeExceededException(10);
         }
 
+        @GetMapping("/regla")
+        public void regla() {
+            throw new IllegalArgumentException("La puja es baja");
+        }
+
+        @GetMapping("/ajena")
+        public void ajena() {
+            java.util.UUID.fromString("no-es-un-uuid-valido-de-verdad-porque-es-largo");
+        }
+
+        @GetMapping("/filtro")
+        public int filtro(com.bidco.api_rest.dto.FiltroDTO filtro) {
+            return filtro.getMinPrice();
+        }
+
         @GetMapping("/fallo")
         public void fallo() {
             throw new UnsupportedOperationException("detalle interno");
@@ -81,6 +96,23 @@ class GlobalExceptionHandlerTest {
     @Test
     void unArchivoDemasiadoGrandeDevuelve413() throws Exception {
         mvc.perform(get("/grande")).andExpect(status().is(413));
+    }
+
+    @Test
+    void soloSaleElTextoDeLosErroresPropios() throws Exception {
+        mvc.perform(get("/regla"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("La puja es baja"));
+        mvc.perform(get("/ajena"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("La petición no es válida."));
+    }
+
+    @Test
+    void unFiltroMalEscritoNoRevelaLosTiposInternos() throws Exception {
+        mvc.perform(get("/filtro").param("minPrice", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.minPrice").value("Valor no válido"));
     }
 
     @Test

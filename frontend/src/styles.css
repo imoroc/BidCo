@@ -453,6 +453,14 @@ img {
 
 .input-group textarea { resize: vertical; }
 
+.input-group small,
+.input-group .campo-error { font-size: var(--texto-xs); line-height: 1.4; color: var(--color-texto-suave); }
+.input-group .campo-error { font-weight: 600; color: var(--color-error-fuerte); }
+.campo-error:empty { display: none; }
+
+/* Agrupa controles que se desactivan a la vez, sin el marco que pinta el navegador */
+.grupo-campos { display: contents; border: 0; }
+
 .input-group input::placeholder,
 .input-group textarea::placeholder { color: var(--color-texto-suave); opacity: 0.8; }
 
@@ -534,6 +542,9 @@ img {
     font-size: var(--texto-sm);
     color: var(--color-texto-medio);
 }
+
+/* Mensajes de resultado: el navegador los pinta en línea */
+output { display: block; }
 
 /* --- Alertas --- */
 .alert-error,
@@ -643,8 +654,6 @@ img {
 .form-actions .btn-admin { align-self: auto; }
 
 .file-input { background: var(--color-superficie-suave); cursor: pointer; }
-
-.input-group input.invalid-input { border-color: var(--color-error); }
 
 @media (max-width: 600px) {
     .form-grid { grid-template-columns: 1fr; gap: var(--espacio-4); }

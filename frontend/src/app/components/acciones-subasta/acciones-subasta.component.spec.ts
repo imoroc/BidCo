@@ -55,10 +55,11 @@ describe('AccionesSubastaComponent', () => {
   it('explica el motivo cuando el servidor rechaza la cancelación por tener pujas', () => {
     const fixture = crear(subasta(FUTURO));
     fixture.componentInstance.cancelar();
-    http().expectOne(r => r.method === 'DELETE').flush({ message: 'x' }, { status: 409, statusText: 'Conflict' });
+    http().expectOne(r => r.method === 'DELETE').flush(
+      { message: 'Ya has usado los puntos que recibiste por crear esta subasta' }, { status: 409, statusText: 'Conflict' });
     fixture.detectChanges();
 
-    expect(texto(fixture)).toContain('ya tiene pujas');
+    expect(texto(fixture)).toContain('Ya has usado los puntos');
     expect(fixture.componentInstance.enviando).toBeFalse();
   });
 

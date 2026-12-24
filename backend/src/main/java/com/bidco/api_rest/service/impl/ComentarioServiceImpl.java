@@ -6,6 +6,7 @@ import com.bidco.api_rest.exception.ForbiddenException;
 import com.bidco.api_rest.mapper.ComentarioMapper;
 import com.bidco.api_rest.model.Comentario;
 import com.bidco.api_rest.repository.ComentarioRepository;
+import com.bidco.api_rest.repository.TrabajadorRepository;
 import com.bidco.api_rest.service.contract.ComentarioService;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
@@ -19,10 +20,13 @@ public class ComentarioServiceImpl implements ComentarioService {
 
     private final ComentarioRepository comentarioRepository;
     private final ComentarioMapper comentarioMapper;
+    private final TrabajadorRepository trabajadorRepository;
 
-    public ComentarioServiceImpl(ComentarioRepository comentarioRepository, ComentarioMapper comentarioMapper) {
+    public ComentarioServiceImpl(ComentarioRepository comentarioRepository, ComentarioMapper comentarioMapper,
+                                 TrabajadorRepository trabajadorRepository) {
         this.comentarioRepository = comentarioRepository;
         this.comentarioMapper = comentarioMapper;
+        this.trabajadorRepository = trabajadorRepository;
     }
 
     @Override
@@ -36,6 +40,8 @@ public class ComentarioServiceImpl implements ComentarioService {
         // El autor es siempre quien está autenticado, no el id que venga en el cuerpo.
         comentarioCreateDTO.setTrabajadorId(solicitanteId);
         Comentario comentario = comentarioMapper.comentarioCreateDTOToComentario(comentarioCreateDTO);
+        comentario.setTrabajador(trabajadorRepository.findById(solicitanteId)
+                .orElseThrow(() -> new ForbiddenException("Identidad no válida")));
         comentario = comentarioRepository.save(comentario);
         return comentarioMapper.comentarioToComentarioResponseDTO(comentario);
     }

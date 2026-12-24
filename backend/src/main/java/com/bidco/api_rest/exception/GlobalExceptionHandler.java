@@ -1,6 +1,7 @@
 package com.bidco.api_rest.exception;
 
 import jakarta.persistence.EntityNotFoundException;
+import org.hibernate.exception.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
@@ -22,6 +23,7 @@ import java.util.stream.Collectors;
 @ControllerAdvice
 public class GlobalExceptionHandler {
 
+    private static final String PAQUETE_PROPIO = "com.bidco.";
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(EntityNotFoundException.class)
@@ -36,7 +38,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Object> handleIllegalArgumentException(IllegalArgumentException ex) {
-        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
+        return buildResponse(HttpStatus.BAD_REQUEST, mensajePropio(ex, "La petición no es válida."));
     }
 
     @ExceptionHandler(AuthenticationFailedException.class)
@@ -56,12 +58,24 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Object> handleIllegalStateException(IllegalStateException ex) {
-        return buildResponse(HttpStatus.CONFLICT, ex.getMessage());
+        return buildResponse(HttpStatus.CONFLICT, mensajePropio(ex, "No se puede completar la operación."));
+    }
+
+    /** Java y las bibliotecas usan estas mismas excepciones: su texto describe el interior y no sale de aquí. */
+    private static String mensajePropio(RuntimeException ex, String generico) {
+        StackTraceElement[] traza = ex.getStackTrace();
+        if (traza.length > 0 && traza[0].getClassName().startsWith(PAQUETE_PROPIO)) {
+            return ex.getMessage();
+        }
+        log.warn("Excepción ajena a las reglas de negocio", ex);
+        return generico;
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Object> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
-        log.warn("Violación de integridad de datos", ex);
+        // Solo el nombre de la restricción: el mensaje de PostgreSQL incluye los datos de la fila.
+        log.warn("Violación de integridad de datos: {}",
+                ex.getCause() instanceof ConstraintViolationException causa ? causa.getConstraintName() : "desconocida");
         return buildResponse(HttpStatus.CONFLICT, "Los datos enviados entran en conflicto con otro registro existente.");
     }
 
@@ -74,7 +88,7 @@ public class GlobalExceptionHandler {
         body.put("message", "Error de validación en uno o más campos");
         body.put("errors", ex.getBindingResult().getFieldErrors().stream().collect(Collectors.toMap(
                 fieldError -> fieldError.getField(),
-                fieldError -> fieldError.getDefaultMessage(),
+                fieldError -> fieldError.isBindingFailure() ? "Valor no válido" : fieldError.getDefaultMessage(),
                 (existing, replacement) -> existing
         )));
         return new ResponseEntity<>(body, HttpStatus.BAD_REQUEST);
@@ -87,7 +101,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Object> handleArchivoDemasiadoGrande(MaxUploadSizeExceededException ex) {
-        return buildResponse(HttpStatus.CONTENT_TOO_LARGE, "El archivo supera el tamaño máximo permitido (10 MB).");
+        return buildResponse(HttpStatus.CONTENT_TOO_LARGE, "El archivo supera el tamaño máximo permitido (8 MB).");
     }
 
     @ExceptionHandler(Exception.class)

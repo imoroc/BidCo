@@ -18,6 +18,8 @@ export interface SubastaResponseDto {
     privacidad_anonimo: boolean;
     /** false en las subastas a ciegas (el precio final no se muestra). */
     subastaNormal?: boolean;
+    /** Ya está cerrada y alguien ganó; quién, solo se sabe enmascarado. */
+    tieneGanador?: boolean;
 }
 
 export interface SorteoResponseDto {
@@ -28,7 +30,15 @@ export interface SorteoResponseDto {
     fechaFin: string;
     puntosNecesarios: number;
     imagen: string;
-    ganador: number;
+    /** Nombre enmascarado; null si no ha terminado o no participó nadie. */
+    ganador: string | null;
+    tieneGanador: boolean;
+}
+
+/** Lo que ha ganado el usuario con sesión, por identificador. */
+export interface GanadosDto {
+    subastas: number[];
+    sorteos: number[];
 }
 
 export interface PerfilPublicoDto {
@@ -59,7 +69,7 @@ export interface PujaSorteoCreateDTO {
     pujadorId: number;
 }
 
-/** Una puja del historial público de una subasta; el pujador llega ya enmascarado. */
+/** Una puja tal como la ve cualquiera (historial y puja más alta): el pujador llega ya enmascarado. */
 export interface PujaHistorialDto {
     pujador: string;
     importe: number;
@@ -100,12 +110,17 @@ export class ProductoService {
         return this.http.post<PujaResponseDTO>(this.pujaSubastaUrl, puja);
     }
 
-    obtenerPujaMaximaPorSubasta(subastaId: number): Observable<PujaResponseDTO> {
-        return this.http.get<PujaResponseDTO>(`${this.pujaSubastaUrl}/mayor/${subastaId}`);
+    /** 404 si no hay pujas; 403 en una subasta a ciegas que sigue abierta. */
+    obtenerPujaMaximaPorSubasta(subastaId: number): Observable<PujaHistorialDto> {
+        return this.http.get<PujaHistorialDto>(`${this.pujaSubastaUrl}/mayor/${subastaId}`);
     }
 
     obtenerHistorialPujas(subastaId: number): Observable<PujaHistorialDto[]> {
         return this.http.get<PujaHistorialDto[]>(`${this.pujaSubastaUrl}/historial/${subastaId}`);
+    }
+
+    obtenerGanados(usuarioId: number): Observable<GanadosDto> {
+        return this.http.get<GanadosDto>(`${this.usuarioUrl}/${usuarioId}/ganados`);
     }
 
     finalizarSubasta(id: number) {

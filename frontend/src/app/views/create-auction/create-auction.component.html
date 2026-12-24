@@ -22,7 +22,7 @@
       </div>
     }
 
-    <form class="form-card" #form="ngForm" (ngSubmit)="onSubmit(form)">
+    <form class="form-card" (ngSubmit)="onSubmit()">
       
       <div class="upload-section">
         <div class="image-upload" [class.has-image]="imagenPreview">
@@ -52,7 +52,7 @@
         <div class="form-row">
           <div class="input-group">
             <label for="titulo">Nombre del producto</label>
-            <input type="text" id="titulo" [(ngModel)]="subasta.nombreArticulo" name="nombreArticulo" placeholder="Ej: Reloj Rolex Vintage" required>
+            <input type="text" id="titulo" [(ngModel)]="subasta.nombreArticulo" name="nombreArticulo" placeholder="Ej: Reloj Rolex Vintage" maxlength="255" required>
           </div>
           <div class="input-group">
             <label for="precio_inicial">Precio Base (€)</label>
@@ -62,7 +62,7 @@
 
         <div class="input-group">
           <label for="descripcion">Descripción del artículo</label>
-          <textarea id="descripcion" [(ngModel)]="subasta.descripcion" name="descripcion" rows="4" placeholder="Describe el estado, marca, dimensiones y cualquier detalle relevante..." required></textarea>
+          <textarea id="descripcion" [(ngModel)]="subasta.descripcion" name="descripcion" rows="4" placeholder="Describe el estado, marca, dimensiones y cualquier detalle relevante..." maxlength="5000" required></textarea>
         </div>
 
         <div class="form-row">
@@ -98,7 +98,8 @@
 
         <div class="input-group">
           <label for="fecha_fin">Fecha de Finalización</label>
-          <input type="date" id="fecha_fin" [(ngModel)]="subasta.fechaFinal" name="fechaFinal" [min]="fechaMinima" required>
+          <input type="date" id="fecha_fin" [(ngModel)]="subasta.fechaFinal" name="fechaFinal" [min]="fechaMinima" [max]="fechaMaxima" aria-describedby="ayuda-fecha-fin" required>
+          <small id="ayuda-fecha-fin">Entre una hora y 90 días a partir de ahora.</small>
         </div>
 
         <div class="input-group">
@@ -108,7 +109,7 @@
         </div>
 
         <div class="form-actions">
-          <button type="submit" class="btn-primary" [disabled]="enviando" [attr.aria-busy]="enviando">{{ enviando ? 'Publicando…' : 'Publicar Subasta' }}</button>
+          <button type="submit" class="btn-primary" [disabled]="envio.enCurso()" [attr.aria-busy]="envio.enCurso()">{{ envio.enCurso() ? 'Publicando…' : 'Publicar Subasta' }}</button>
         </div>
 
       </div>

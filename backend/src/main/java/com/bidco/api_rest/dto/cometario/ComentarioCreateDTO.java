@@ -1,5 +1,6 @@
 package com.bidco.api_rest.dto.cometario;
 
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -15,6 +16,7 @@ public class ComentarioCreateDTO {
 
     @NotNull(message = "El precio estimado es obligatorio")
     @PositiveOrZero(message = "El precio estimado no puede ser negativo")
+    @Digits(integer = 8, fraction = 2, message = "El precio estimado admite 8 cifras enteras y 2 decimales")
     private BigDecimal precioEstimado;
 
     // Se ignora al guardar: el autor es el trabajador autenticado.

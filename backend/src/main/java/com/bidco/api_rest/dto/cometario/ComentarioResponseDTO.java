@@ -9,6 +9,7 @@ public class ComentarioResponseDTO {
     private BigDecimal precioEstimado;
     private Long trabajadorID;
     private Long subastaID;
+    private String autor;
 
 
     // Constructor
@@ -61,5 +62,13 @@ public class ComentarioResponseDTO {
 
     public void setPrecioEstimado(BigDecimal precioEstimado) {
         this.precioEstimado = precioEstimado;
+    }
+
+    public String getAutor() {
+        return autor;
+    }
+
+    public void setAutor(String autor) {
+        this.autor = autor;
     }
 }

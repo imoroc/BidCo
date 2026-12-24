@@ -19,7 +19,6 @@
 
     <properties>
         <java.version>25</java.version>
-        <jjwt.version>0.13.0</jjwt.version>
         <!-- Mínimo de cobertura de líneas (0-1). Medido en el CI: 50,6 % (11-nov-2026). Subirlo al mejorar, nunca bajarlo. -->
         <jacoco.minimo.lineas>0.48</jacoco.minimo.lineas>
     </properties>
@@ -87,21 +86,9 @@
         </dependency>
 
         <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-api</artifactId>
-            <version>${jjwt.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-impl</artifactId>
-            <version>${jjwt.version}</version>
-            <scope>runtime</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt-jackson</artifactId>
-            <version>${jjwt.version}</version>
-            <scope>runtime</scope>
+            <groupId>com.nimbusds</groupId>
+            <artifactId>nimbus-jose-jwt</artifactId>
+            <version>10.11.1</version>
         </dependency>
 
         <dependency>

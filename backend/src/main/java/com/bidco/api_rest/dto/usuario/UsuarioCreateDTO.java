@@ -1,5 +1,8 @@
 package com.bidco.api_rest.dto.usuario;
 
+import com.bidco.api_rest.util.MaximoBytes;
+import com.bidco.api_rest.util.NombresDeUsuario;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -9,7 +12,7 @@ import jakarta.validation.constraints.Size;
 public class UsuarioCreateDTO {
 
     @NotBlank(message = "El nombre de usuario es obligatorio")
-    @Size(min = 3, max = 100, message = "El nombre de usuario debe tener entre 3 y 100 caracteres")
+    @Pattern(regexp = NombresDeUsuario.FORMATO, message = NombresDeUsuario.AYUDA)
     private String nombreUsuario;
 
     @NotBlank(message = "El correo electrónico es obligatorio")
@@ -19,6 +22,7 @@ public class UsuarioCreateDTO {
 
     @NotBlank(message = "La contraseña es obligatoria")
     @Size(min = 10, max = 100, message = "La contraseña debe tener entre 10 y 100 caracteres")
+    @MaximoBytes(MaximoBytes.CONTRASENA)
     private String contraseña;
 
     @NotBlank(message = "El país es obligatorio")

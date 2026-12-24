@@ -1,7 +1,10 @@
 package com.bidco.api_rest.service.impl;
 
+import com.bidco.api_rest.config.RequestRateLimiter;
+import com.bidco.api_rest.dto.subasta.SubastaCreateDTO;
 import com.bidco.api_rest.dto.subasta.SubastaUpdateDTO;
 import com.bidco.api_rest.exception.ForbiddenException;
+import com.bidco.api_rest.exception.TooManyRequestsException;
 import com.bidco.api_rest.mapper.PujaMapper;
 import com.bidco.api_rest.mapper.SubastaMapper;
 import com.bidco.api_rest.mapper.UsuarioMapper;
@@ -17,6 +20,9 @@ import com.bidco.api_rest.service.contract.CloudinaryService;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import java.math.BigDecimal;
@@ -44,6 +50,7 @@ class SubastaServiceImplModificacionTest {
     private UsuarioRepository usuarioRepository;
     private ComentarioRepository comentarioRepository;
     private AvisoSubastaService avisos;
+    private SubastaMapper subastaMapper;
     private SubastaServiceImpl servicio;
     private Subasta subasta;
     private Usuario creador;
@@ -55,10 +62,11 @@ class SubastaServiceImplModificacionTest {
         usuarioRepository = mock(UsuarioRepository.class);
         comentarioRepository = mock(ComentarioRepository.class);
         avisos = mock(AvisoSubastaService.class);
+        subastaMapper = mock(SubastaMapper.class);
         Clock reloj = Clock.fixed(Instant.parse("2026-11-10T10:00:00Z"), ZoneId.of("Europe/Madrid"));
-        servicio = new SubastaServiceImpl(subastaRepository, mock(SubastaMapper.class), mock(UsuarioMapper.class),
+        servicio = new SubastaServiceImpl(subastaRepository, subastaMapper, mock(UsuarioMapper.class),
                 usuarioRepository, pujaRepository, mock(PujaMapper.class), mock(CloudinaryService.class),
-                avisos, comentarioRepository, reloj, mock(PlatformTransactionManager.class));
+                avisos, comentarioRepository, reloj, mock(PlatformTransactionManager.class), new RequestRateLimiter(reloj));
 
         creador = new Usuario();
         creador.setUsuarioID(CREADOR);
@@ -131,12 +139,57 @@ class SubastaServiceImplModificacionTest {
     }
 
     @Test
-    void losPuntosDevueltosNuncaDejanElSaldoDePuntosEnNegativo() {
+    void siYaSeHanGastadoLosPuntosNoSePuedeCancelarPeroSiRetirar() {
         creador.setPuntos(20);
 
-        servicio.cancelarSubasta(ID, CREADOR);
+        assertThrows(IllegalStateException.class, () -> servicio.cancelarSubasta(ID, CREADOR));
+        assertEquals(20, creador.getPuntos());
+        verify(subastaRepository, never()).delete(any());
 
+        servicio.retirarPorModeracion(ID, "Motivo");
         assertEquals(0, creador.getPuntos());
+    }
+
+    // ---- Creación ----
+
+    private static final MockMultipartFile IMAGEN = new MockMultipartFile("imagen", "a.png", "image/png", new byte[]{1});
+
+    private static SubastaCreateDTO nueva(String fechaFinal) {
+        SubastaCreateDTO dto = new SubastaCreateDTO();
+        dto.setNombreArticulo("Reloj");
+        dto.setDescripcion("Funciona");
+        dto.setCategoria("moda");
+        dto.setPrecioInicial(BigDecimal.TEN);
+        dto.setFechaFinal(fechaFinal);
+        return dto;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2026-11-09", "2026-11-10T11:59", "2027-02-09", "9999-12-31"})
+    void unaSubastaNoPuedeDurarMenosDeUnaHoraNiMasDeNoventaDias(String fechaFinal) {
+        assertThrows(IllegalArgumentException.class, () -> servicio.crearSubasta(CREADOR, nueva(fechaFinal), IMAGEN));
+        verify(usuarioRepository, never()).findById(any());
+    }
+
+    @Test
+    void unaSubastaNecesitaUnaImagenConContenido() {
+        MockMultipartFile vacia = new MockMultipartFile("imagen", "a.png", "image/png", new byte[0]);
+
+        assertThrows(IllegalArgumentException.class, () -> servicio.crearSubasta(CREADOR, nueva("2026-11-20"), vacia));
+        assertThrows(IllegalArgumentException.class, () -> servicio.crearSubasta(CREADOR, nueva("2026-11-20"), null));
+        verify(subastaRepository, never()).save(any());
+    }
+
+    @Test
+    void cadaCuentaTieneUnMaximoDeSubastasAlDia() {
+        when(subastaMapper.subastaCreateDTOToSubasta(any())).thenAnswer(invocacion -> new Subasta());
+        when(usuarioRepository.findById(CREADOR)).thenReturn(Optional.of(creador));
+        for (int i = 0; i < SubastaServiceImpl.MAX_SUBASTAS_AL_DIA; i++) {
+            servicio.crearSubasta(CREADOR, nueva("2026-11-20"), IMAGEN);
+        }
+
+        assertThrows(TooManyRequestsException.class, () -> servicio.crearSubasta(CREADOR, nueva("2026-11-20"), IMAGEN));
+        assertEquals(120 + 50 * SubastaServiceImpl.MAX_SUBASTAS_AL_DIA, creador.getPuntos());
     }
 
     // ---- Moderación ----

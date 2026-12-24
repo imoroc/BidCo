@@ -23,7 +23,7 @@ public interface SubastaMapper {
     @Mapping(source = "creador.usuarioID", target = "creadorId")
     @Mapping(source = "imagen", target = "imagen")
     @Mapping(source = "categoria", target = "categoria")
-    @Mapping(source = "ganador", target = "ganador")
+    @Mapping(target = "tieneGanador", expression = "java(subasta.getGanador() != null)")
     SubastaResponseDTO subastaToSubastaResponseDTO(Subasta subasta);
 
     // Los campos que no decide el cliente los rellena el servicio.

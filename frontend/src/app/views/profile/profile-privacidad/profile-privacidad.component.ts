@@ -1,26 +1,30 @@
-import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { Subject, catchError, concatMap, map, of } from 'rxjs';
+import { AvisoDemoComponent } from '../../../components/aviso-demo/aviso-demo.component';
 import { UserService, Privacidad } from '../../../services/user.service';
 import { AuthService } from '../../../services/auth.service';
 import { ToastService } from '../../../services/toast.service';
+import { mensajeDeError } from '../../../utils/errores-api';
+import { reintentarSiArranca } from '../../../utils/reintentos';
 
 import { FormsModule } from '@angular/forms';
 
 @Component({
   selector: 'app-profile-privacidad',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule],
+  imports: [FormsModule, AvisoDemoComponent],
   standalone: true,
   templateUrl: './profile-privacidad.component.html',
   styleUrls: ['./profile-privacidad.component.css']
 })
 export class ProfilePrivacidadComponent implements OnInit {
-  privacidad: Privacidad = {
-    privacidadAnonimoPujas: false,
-    privacidadEstadisticas: true,
-    privacidadPerfilVisible: true
-  };
-  cargando = true;
+  /** null hasta que se conoce la configuración real: guardar otra cosa pisaría la del usuario. */
+  privacidad: Privacidad | null = null;
+  readonly errorCarga = signal('');
+  /** Lo último que ha aceptado el servidor. */
+  private guardada: Privacidad | null = null;
+  private readonly cambios$ = new Subject<Privacidad>();
   mostrandoEliminar = false;
   contrasenaEliminar = '';
   eliminando = false;
@@ -31,41 +35,49 @@ export class ProfilePrivacidadComponent implements OnInit {
     private authService: AuthService,
     private toastService: ToastService,
     private router: Router
-  ) {}
+  ) {
+    // De uno en uno: dos cambios seguidos podrían llegar al servidor en orden inverso.
+    this.cambios$.pipe(concatMap(cambio => this.guardar(cambio))).subscribe();
+  }
 
   ngOnInit() {
     this.cargarPrivacidad();
   }
 
-  private cargarPrivacidad() {
+  cargarPrivacidad() {
     const userId = this.authService.currentUser.value?.usuarioID;
-    if (userId) {
-      this.userService.getPrivacidad(userId).subscribe({
-        next: (data) => {
-          this.privacidad = data;
-          this.cargando = false;
-        },
-        error: (err) => {
-          console.error('Error cargando configuración:', err);
-          this.cargando = false;
-        }
-      });
+    if (!userId) {
+      return;
     }
+    this.errorCarga.set('');
+    this.userService.getPrivacidad(userId).pipe(reintentarSiArranca()).subscribe({
+      next: (data) => {
+        this.guardada = data;
+        this.privacidad = { ...data };
+      },
+      error: (err) => this.errorCarga.set(mensajeDeError(err, 'No se ha podido cargar tu configuración de privacidad.'))
+    });
   }
 
   guardarPrivacidad() {
-    const userId = this.authService.currentUser.value?.usuarioID;
-    if (userId) {
-      this.userService.updatePrivacidad(userId, this.privacidad).subscribe({
-        next: () => {
-          this.toastService.exito('Configuración guardada');
-        },
-        error: (err) => {
-          console.error('Error guardando cambios:', err);
-          this.toastService.error(err.error?.message || 'No se han podido guardar los cambios');
-        }
-      });
+    if (this.privacidad) {
+      this.cambios$.next({ ...this.privacidad });
     }
+  }
+
+  private guardar(cambio: Privacidad) {
+    return this.userService.updatePrivacidad(this.authService.currentUser.value!.usuarioID, cambio).pipe(
+      map(() => {
+        this.guardada = cambio;
+        this.toastService.exito('Configuración guardada');
+      }),
+      catchError(err => {
+        // Los interruptores deben enseñar lo que está guardado de verdad.
+        this.privacidad = { ...this.guardada! };
+        this.toastService.error(mensajeDeError(err, 'No se han podido guardar los cambios'));
+        return of(undefined);
+      })
+    );
   }
 
   descargarDatos() {
@@ -81,7 +93,7 @@ export class ProfilePrivacidadComponent implements OnInit {
       },
       error: (err) => {
         this.descargando = false;
-        this.toastService.error(err.error?.message || 'No se han podido descargar tus datos');
+        this.toastService.error(mensajeDeError(err, 'No se han podido descargar tus datos'));
       }
     });
   }
@@ -118,7 +130,7 @@ export class ProfilePrivacidadComponent implements OnInit {
       },
       error: (err) => {
         this.eliminando = false;
-        this.toastService.error(err.error?.message || 'No se ha podido eliminar la cuenta');
+        this.toastService.error(mensajeDeError(err, 'No se ha podido eliminar la cuenta'));
       }
     });
   }

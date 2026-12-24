@@ -16,7 +16,7 @@ public class RateLimitConfig {
             @Value("${app.rate-limit.general-per-minute:300}") int generalPorMinuto) {
         FilterRegistrationBean<RateLimitFilter> registration =
                 new FilterRegistrationBean<>(new RateLimitFilter(limiter, activo, generalPorMinuto));
-        registration.addUrlPatterns("/api/*");
+        registration.addUrlPatterns("/api/*", "/actuator/*");
         registration.setOrder(1);
         return registration;
     }

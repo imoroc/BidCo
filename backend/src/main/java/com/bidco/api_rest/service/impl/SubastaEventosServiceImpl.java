@@ -62,8 +62,14 @@ public class SubastaEventosServiceImpl implements SubastaEventosService {
         emitter.onCompletion(() -> retirar(subastaId, emitter));
         emitter.onTimeout(emitter::complete);
         emitter.onError(error -> retirar(subastaId, emitter));
-        suscriptores.computeIfAbsent(subastaId, id -> ConcurrentHashMap.newKeySet()).add(emitter);
         total.incrementAndGet();
+        // Alta y baja se hacen dentro de compute: si el último se va mientras entra otro, este no puede quedarse en un
+        // grupo ya descartado, sin recibir nada y ocupando un hueco para siempre.
+        suscriptores.compute(subastaId, (id, actual) -> {
+            Set<SseEmitter> conexiones = actual != null ? actual : ConcurrentHashMap.newKeySet();
+            conexiones.add(emitter);
+            return conexiones;
+        });
 
         enviar(subastaId, emitter, SseEmitter.event().name("estado").data(estado(subasta.getPrecioFinal(), subasta.getFechaFinal())));
         return emitter;
@@ -129,14 +135,16 @@ public class SubastaEventosServiceImpl implements SubastaEventosService {
     }
 
     private void retirar(Long subastaId, SseEmitter emitter) {
-        Set<SseEmitter> grupo = suscriptores.get(subastaId);
-        if (grupo != null && grupo.remove(emitter)) {
-            total.decrementAndGet();
-            porDireccion.computeIfPresent(direcciones.remove(emitter), (ip, abiertas) -> abiertas > 1 ? abiertas - 1 : null);
-            if (grupo.isEmpty()) {
-                suscriptores.remove(subastaId, grupo);
-            }
+        String direccion = direcciones.remove(emitter);
+        if (direccion == null) {
+            return;
         }
+        suscriptores.computeIfPresent(subastaId, (id, grupo) -> {
+            grupo.remove(emitter);
+            return grupo.isEmpty() ? null : grupo;
+        });
+        total.decrementAndGet();
+        porDireccion.computeIfPresent(direccion, (ip, abiertas) -> abiertas > 1 ? abiertas - 1 : null);
     }
 
     /** JSON escrito a mano: solo hay un número y un instante ISO, sin caracteres que haya que escapar. */

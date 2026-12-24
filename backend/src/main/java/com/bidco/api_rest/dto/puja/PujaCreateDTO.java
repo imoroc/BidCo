@@ -12,8 +12,8 @@ public class PujaCreateDTO {
 
     @NotNull(message = "El importe es obligatorio")
     @DecimalMin(value = "0.01", message = "El importe debe ser mayor que 0")
-    @DecimalMax(value = "1000000000", message = "El importe es demasiado alto")
-    @Digits(integer = 10, fraction = 2, message = "El importe admite como máximo 2 decimales")
+    @DecimalMax(value = "99999999.99", message = "El importe es demasiado alto")
+    @Digits(integer = 8, fraction = 2, message = "El importe admite como máximo 2 decimales")
     private BigDecimal importe;
 
     // Se mantiene por compatibilidad con los clientes, pero el servidor usa su propia fecha.

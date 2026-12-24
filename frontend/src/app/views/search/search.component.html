@@ -27,7 +27,7 @@
     </header>
 
     @if (listado.cargando() || listado.errorCarga() || (listado.items().length === 0 && listado.ocultas() > 0)) {
-      <app-estado-listado [cargando]="listado.cargando()" [errorCarga]="listado.errorCarga()" [total]="listado.items().length" [ocultas]="listado.ocultas()" (verOcultas)="filtro.mostrarFinalizadas()" mensajeCarga="Buscando las mejores coincidencias…"></app-estado-listado>
+      <app-estado-listado [cargando]="listado.cargando()" [errorCarga]="listado.errorCarga()" (reintentar)="listado.reintentar()" [total]="listado.items().length" [ocultas]="listado.ocultas()" (verOcultas)="filtro.mostrarFinalizadas()" mensajeCarga="Buscando las mejores coincidencias…"></app-estado-listado>
     } @else if (listado.items().length > 0) {
       <section class="products-grid">
         @for (product of listado.items(); track product.subastaID) {

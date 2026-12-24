@@ -1,5 +1,6 @@
 package com.bidco.api_rest.service.impl;
 
+import com.bidco.api_rest.config.RequestRateLimiter;
 import com.bidco.api_rest.dto.subasta.SubastaCreateDTO;
 import com.bidco.api_rest.dto.subasta.SubastaResponseDTO;
 import com.bidco.api_rest.dto.subasta.SubastaUpdateDTO;
@@ -11,6 +12,7 @@ import com.bidco.api_rest.model.Puja;
 import com.bidco.api_rest.model.Subasta;
 import com.bidco.api_rest.exception.CorreoNoVerificadoException;
 import com.bidco.api_rest.exception.ForbiddenException;
+import com.bidco.api_rest.exception.TooManyRequestsException;
 import com.bidco.api_rest.model.Usuario;
 import com.bidco.api_rest.repository.ComentarioRepository;
 import com.bidco.api_rest.repository.PujaRepository;
@@ -24,12 +26,14 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.bidco.api_rest.util.FechasCierre;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.text.Normalizer;
@@ -44,7 +48,11 @@ public class SubastaServiceImpl implements SubastaService {
 
     /** Puntos que recibe quien crea una subasta; se devuelven si la retira. */
     private static final int PUNTOS_POR_CREAR = 50;
-
+    /** Crear subastas da puntos: sin un tope y una duración mínima se podrían conseguir los que se quisiera. */
+    static final int MAX_SUBASTAS_AL_DIA = 10;
+    private static final Duration DURACION_MINIMA = Duration.ofHours(1);
+    /** El saldo de las pujas queda retenido hasta el cierre: no puede quedar en un futuro lejano. */
+    private static final Duration DURACION_MAXIMA = Duration.ofDays(90);
 
     private final SubastaRepository subastaRepository;
     private final SubastaMapper subastaMapper;
@@ -56,12 +64,13 @@ public class SubastaServiceImpl implements SubastaService {
     private final AvisoSubastaService avisos;
     private final ComentarioRepository comentarioRepository;
     private final Clock clock;
+    private final RequestRateLimiter limitador;
     private final TransactionTemplate transaccion;
 
     public SubastaServiceImpl(SubastaRepository subastaRepository, SubastaMapper subastaMapper, UsuarioMapper usuarioMapper,
                 UsuarioRepository usuarioRepository, PujaRepository pujaRepository, PujaMapper pujaMapper,
                 CloudinaryService cloudinaryService, AvisoSubastaService avisos, ComentarioRepository comentarioRepository, Clock clock,
-                PlatformTransactionManager gestorTransacciones) {
+                PlatformTransactionManager gestorTransacciones, RequestRateLimiter limitador) {
         this.subastaRepository = subastaRepository;
         this.subastaMapper = subastaMapper;
         this.usuarioMapper = usuarioMapper;
@@ -72,6 +81,7 @@ public class SubastaServiceImpl implements SubastaService {
         this.avisos = avisos;
         this.comentarioRepository = comentarioRepository;
         this.clock = clock;
+        this.limitador = limitador;
         this.transaccion = new TransactionTemplate(gestorTransacciones);
     }
 
@@ -84,6 +94,9 @@ public class SubastaServiceImpl implements SubastaService {
         if (subastaCreateDTO == null) {
             throw new IllegalArgumentException("La subasta no puede ser nula");
         }
+        if (imagen == null || imagen.isEmpty()) {
+            throw new IllegalArgumentException("Añade una imagen del artículo");
+        }
         Subasta subasta = prepararSubasta(subastaCreateDTO);
 
         Usuario creador = usuarioRepository.findById(creadorId)
@@ -91,9 +104,10 @@ public class SubastaServiceImpl implements SubastaService {
         if (!creador.isCorreoVerificado()) {
             throw new CorreoNoVerificadoException();
         }
-        if (imagen != null && !imagen.isEmpty()) {
-            subasta.setImagen(cloudinaryService.uploadFile(imagen));
+        if (limitador.tryAcquire("subastas:" + creadorId, MAX_SUBASTAS_AL_DIA, Duration.ofDays(1)) > 0) {
+            throw new TooManyRequestsException("Has llegado al máximo de " + MAX_SUBASTAS_AL_DIA + " subastas al día");
         }
+        subasta.setImagen(cloudinaryService.uploadFile(imagen));
 
         return transaccion.execute(estado -> {
             Usuario bloqueado = usuarioRepository.findByIdForUpdate(creadorId)
@@ -109,8 +123,11 @@ public class SubastaServiceImpl implements SubastaService {
     /** Subasta nueva con los datos del cliente ya comprobados y los que decide el servidor. */
     private Subasta prepararSubasta(SubastaCreateDTO datos) {
         Instant fechaFinal = FechasCierre.parsear(datos.getFechaFinal(), clock.getZone());
-        if (!fechaFinal.isAfter(clock.instant())) {
-            throw new IllegalArgumentException("La fecha final debe ser posterior a la actual");
+        if (fechaFinal.isBefore(clock.instant().plus(DURACION_MINIMA))) {
+            throw new IllegalArgumentException("La subasta debe durar al menos una hora");
+        }
+        if (fechaFinal.isAfter(clock.instant().plus(DURACION_MAXIMA))) {
+            throw new IllegalArgumentException("La subasta no puede cerrar dentro de más de 90 días");
         }
         LocalDate hoy = LocalDate.now(clock);
         LocalDate inicio = datos.getFechaInicial() == null || datos.getFechaInicial().isBefore(hoy)
@@ -154,6 +171,12 @@ public class SubastaServiceImpl implements SubastaService {
         Subasta subasta = obtenerModificable(id, usuarioId);
         Usuario creador = usuarioRepository.findByIdForUpdate(usuarioId)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
+        // Si ya ha gastado los puntos que le dio esta subasta no se puede deshacer: crear, gastar y cancelar los
+        // repetiría sin fin.
+        if (creador.getPuntos() < PUNTOS_POR_CREAR) {
+            throw new IllegalStateException(
+                    "Ya has usado los puntos que recibiste por crear esta subasta y no se puede cancelar");
+        }
         quitarPuntosDeCreacion(creador);
         usuarioRepository.save(creador);
         comentarioRepository.eliminarPorSubasta(id);
@@ -296,7 +319,7 @@ public class SubastaServiceImpl implements SubastaService {
 
     @Override
     public List<SubastaResponseDTO> buscarPorTipo(boolean normal) {
-        List<Subasta> subastas = subastaRepository.findBySubastaNormalOrderByFechaInicialDesc(normal);
+        List<Subasta> subastas = subastaRepository.findBySubastaNormalOrderByFechaInicialDesc(normal, Limit.of(FiltroDTO.TAMANO_MAXIMO));
         return subastas.stream()
                 .map(subastaMapper::subastaToSubastaResponseDTO)
                 .toList();

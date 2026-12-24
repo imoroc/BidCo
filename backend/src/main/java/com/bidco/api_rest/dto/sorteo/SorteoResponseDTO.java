@@ -15,12 +15,14 @@ public class SorteoResponseDTO {
     private Long creadorId;
     private String imagen;
     private String categoria;
-    private Long ganador;
+    private boolean tieneGanador;
+    /** Nombre enmascarado; solo se rellena al consultar un sorteo concreto. */
+    private String ganador;
 
 
     // Constructor
     public SorteoResponseDTO(Long sorteoID, String nombreArticulo, String descripcion, LocalDate fechaInicio, Instant fechaFin,
-                           int puntosNecesarios, int puntosFinales, Long creadorId, String imagen, String categoria, Long ganador) {
+                           int puntosNecesarios, int puntosFinales, Long creadorId, String imagen, String categoria, boolean tieneGanador) {
         this.sorteoID = sorteoID;
         this.nombreArticulo = nombreArticulo;
         this.descripcion = descripcion;
@@ -31,7 +33,7 @@ public class SorteoResponseDTO {
         this.creadorId = creadorId;
         this.imagen = imagen;
         this.categoria = categoria;
-        this.ganador = ganador;
+        this.tieneGanador = tieneGanador;
     }
 
     // Getters y Setters
@@ -115,11 +117,19 @@ public class SorteoResponseDTO {
         this.categoria = categoria;
     }
 
-    public Long getGanador() {
+    public String getGanador() {
         return ganador;
     }
 
-    public void setGanador(Long ganador) {
+    public void setGanador(String ganador) {
         this.ganador = ganador;
+    }
+
+    public boolean isTieneGanador() {
+        return tieneGanador;
+    }
+
+    public void setTieneGanador(boolean tieneGanador) {
+        this.tieneGanador = tieneGanador;
     }
 }

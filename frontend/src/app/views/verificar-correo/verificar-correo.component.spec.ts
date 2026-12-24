@@ -17,7 +17,7 @@ describe('VerificarCorreoComponent', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(token ? { token } : {}) } } }
       ]
     });
-    const refrescar = spyOn(TestBed.inject(AuthService), 'refrescarUsuario');
+    const refrescar = spyOn(TestBed.inject(AuthService), 'refrescarPerfil');
     const fixture = TestBed.createComponent(VerificarCorreoComponent);
     return { fixture, refrescar, http: TestBed.inject(HttpTestingController) };
   }

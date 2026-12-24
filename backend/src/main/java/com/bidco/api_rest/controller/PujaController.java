@@ -41,7 +41,7 @@ public class PujaController {
     }
 
     @GetMapping("/mayor/{subastaId}")
-    public PujaResponseDTO obtenerPujaMasAlta(@PathVariable Long subastaId) {
+    public PujaHistorialDTO obtenerPujaMasAlta(@PathVariable Long subastaId) {
         return pujaService.obtenerPujaMasAlta(subastaId);
     }
 

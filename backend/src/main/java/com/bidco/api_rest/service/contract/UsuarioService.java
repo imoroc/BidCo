@@ -3,6 +3,7 @@ package com.bidco.api_rest.service.contract;
 import java.math.BigDecimal;
 
 import com.bidco.api_rest.dto.usuario.ExportacionDatosDTO;
+import com.bidco.api_rest.dto.usuario.GanadosDTO;
 import com.bidco.api_rest.dto.usuario.LoginDTO;
 import com.bidco.api_rest.dto.usuario.PerfilPublicoDTO;
 import com.bidco.api_rest.dto.usuario.PrivacidadDTO;
@@ -24,8 +25,11 @@ public interface UsuarioService {
     PrivacidadDTO getPrivacidad(Long id);
     UsuarioResponseDTO actualizarPrivacidad(Long id, PrivacidadDTO privacidadDTO);
     StatsDTO getStats(Long usuarioId);
+    GanadosDTO getGanados(Long usuarioId);
     BigDecimal recargarSaldo(Long usuarioId, BigDecimal cantidad);
     String login(LoginDTO loginDTO);
+    /** Token de la primera cuenta de demostración que exista. */
+    String loginDemo();
     void eliminarCuenta(Long id, String contrasena);
     ExportacionDatosDTO exportarDatos(Long id);
 }

@@ -25,6 +25,7 @@ public interface ComentarioMapper {
     @Mapping(source = "comentario", target = "comentario")
     @Mapping(target = "precioEstimado", source = "precioEstimado")
     @Mapping(source = "trabajador.trabajadorID", target = "trabajadorID")
+    @Mapping(source = "trabajador.nombreUsuario", target = "autor")
     @Mapping(source = "subasta.subastaID", target = "subastaID")
     ComentarioResponseDTO comentarioToComentarioResponseDTO(Comentario comentario);
 

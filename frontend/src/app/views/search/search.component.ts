@@ -1,5 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 
 import { map, distinctUntilChanged, tap } from 'rxjs/operators';
@@ -37,7 +38,8 @@ import { SesionActivaService } from '../../services/sesion-activa.service';
 
 export class SearchComponent {
     private readonly sesionActiva = inject(SesionActivaService);
-    listado = new ListadoFiltrado<SubastaResponseDTO>(params => this.subastaService.getSubastasFiltradasPorNombre(params, this.searchTerm || ''), inject(DestroyRef), p => p.fechaFinal, TAMANO_PAGINA);
+    private readonly destroyRef = inject(DestroyRef);
+    listado = new ListadoFiltrado<SubastaResponseDTO>(params => this.subastaService.getSubastasFiltradasPorNombre(params, this.searchTerm || ''), this.destroyRef, p => p.fechaFinal, TAMANO_PAGINA);
     isLoggedIn = false;
     isExpert = false;
     saldoUser = 0;
@@ -47,12 +49,12 @@ export class SearchComponent {
     constructor(private authService: AuthService, private subastaService: SubastaService, private activatedRoute: ActivatedRoute) {}
 
     ngOnInit() {
-        this.sesionActiva.estado$.subscribe(({ conectado, esExperto }) => {
+        this.sesionActiva.estado$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ conectado, esExperto }) => {
             this.isLoggedIn = conectado;
             this.isExpert = esExperto;
         });
 
-        this.authService.currentUser$.subscribe((user) => {
+        this.authService.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((user) => {
             if (user) this.saldoUser = user.saldo ?? 0;
         })
 
@@ -60,6 +62,7 @@ export class SearchComponent {
         this.activatedRoute.queryParamMap.pipe(
             map(params => params.get('search')),
             distinctUntilChanged(),
+            takeUntilDestroyed(this.destroyRef),
             tap(searchTerm => this.searchTerm = searchTerm)
         ).subscribe(() => {
             if (this.filtro) this.listado.cargar(this.filtro);

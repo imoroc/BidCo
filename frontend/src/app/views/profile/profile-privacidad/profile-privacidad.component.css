@@ -62,3 +62,4 @@
 .eliminar-form { padding: 0 32px 24px; display: flex; flex-direction: column; gap: 16px; max-width: 420px; }
 .eliminar-acciones { display: flex; gap: 12px; flex-wrap: wrap; }
 
+.error-carga { display: grid; justify-items: start; gap: 16px; padding: 24px 32px; }

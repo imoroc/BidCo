@@ -15,7 +15,8 @@
 - Cuenta los intentos fallidos por usuario e IP en una ventana de 15 minutos (máximo 5) y protege el inicio de
   sesión, el de administración, el cambio de contraseña y de correo, y el borrado de la cuenta.
 - Además cuenta los de cada cuenta sumando todas las IP (máximo 50), para un ataque repartido. Es alto a propósito:
-  un tope bajo permitiría a cualquiera bloquear el acceso de otra persona fallando a posta.
+  un tope bajo permitiría a cualquiera bloquear el acceso de otra persona fallando a posta. No se aplica a una IP desde
+  la que se haya entrado bien en esa cuenta en los últimos 30 días, así que un ataque no deja fuera a su dueño.
 - El intento se cuenta antes de comprobar la contraseña, en un solo paso. Contarlo después dejaba pasar un aluvión
   de peticiones simultáneas, porque ninguna había fallado todavía.
 - El estado vive **en memoria** del proceso: se reinicia en cada despliegue o reinicio y no se
@@ -42,13 +43,54 @@
 - Se responde 400 a cualquier ruta con caracteres fuera de letras, números, `.`, `_` y `-`. Una ruta nueva no puede
   llevar texto libre en la URL: va en la consulta o en el cuerpo.
 
+## Tamaño de las peticiones (`LimiteCuerpoFilter`)
+
+- El cuerpo de cualquier petición se limita a 64 kB, salvo en las dos rutas que reciben una imagen (8 MB). Tomcat y
+  Spring no limitan los JSON, que se leen enteros en memoria: una sola petición de decenas de megabytes, sin sesión,
+  podía dejar sin memoria al servidor.
+- El filtro va antes que cualquiera que lea el cuerpo. `FormContentFilter` de Spring, que lee los formularios de `PUT`,
+  `PATCH` y `DELETE` antes que los permisos, está desactivado porque la API no los usa.
+- Si aun así se agotara la memoria, la máquina virtual termina (`ExitOnOutOfMemoryError`) y la plataforma la reinicia,
+  en lugar de seguir a medias.
+
+## Correos (`EnvioCorreo`)
+
+- Se envían en segundo plano con dos hilos y una cola de 200. Antes iban al grupo de hilos común, con una cola sin
+  límite.
+- Los avisos de subastas tienen un tope de 100 al día para que siempre quede cupo del proveedor para recuperar la
+  contraseña y verificar el correo. De una misma subasta se avisa como mucho cada 30 minutos de que han superado la puja.
+- Recuperar la contraseña admite tres enlaces por correo cada 30 minutos, lo que duran. Al pasarse no se avisa y los ya
+  enviados siguen valiendo: responder 429 o anularlos permitía impedir que otra persona recuperara su cuenta.
+- Un enlace de verificación guarda el correo al que se envió y solo vale para ese.
+
+## Cuentas de demostración (`CuentasDemo`)
+
+- Los nombres de `CUENTAS_DEMO` identifican cuentas con contraseña pública. Se puede pujar y crear subastas con ellas,
+  pero no cambiar sus datos, su contraseña o su privacidad, ni borrarlas: cualquiera dejaría sin acceso a los demás.
+- `POST /api/usuarios/demo` entra en la primera que exista, sin que la web lleve escrita la contraseña.
+- Cerrar sesión no invalida el token en el servidor: subir la versión de la cuenta echaría a todos los que la comparten.
+
+## Quién puja y quién gana
+
+- La API no devuelve identificadores de otros pujadores ni del ganador. Con ellos y el perfil público se podía saber
+  qué puja cada persona, también si había pedido ser anónima. Se muestra la inicial («j***») o «Anónimo».
+- Cada persona consulta lo que ha ganado en `GET /api/usuarios/{id}/ganados`, que solo responde a su dueño.
+
+## Puntos por crear subastas
+
+- Crear una subasta da 50 puntos y cancelarla los quita. Si ya se han gastado no se puede cancelar: crear, gastar y
+  cancelar los conseguía sin límite. Además hay un máximo de 10 subastas al día y una duración de entre 1 hora y 90 días.
+- Dos cuentas de la misma persona aún pueden pasarse puntos ganándose subastas entre ellas. No hay dinero real, así que
+  se acepta; impedirlo exigiría verificar la identidad.
+
 ## Límite general de peticiones (`RateLimitFilter`)
 
 - Filtro que cuenta las peticiones a `/api/*` por IP en ventanas fijas. Se ejecuta después de CORS
   y antes del filtro JWT, así que el `429` (con cabecera `Retry-After`) llega legible al navegador.
 - Tope general de 300 peticiones por minuto y topes propios más estrictos: registro (5 por hora),
   pujas de subasta y de sorteo (30 por minuto), recarga de saldo (10 por hora) y creación de
-  subastas, que sube imágenes (10 por hora). `GET /api/ping` y el preflight `OPTIONS` no cuentan.
+  subastas, que sube imágenes (10 por hora). Las rutas que envían correos tienen además un tope diario. Solo el
+  preflight `OPTIONS` no cuenta.
 - Se ajusta con `RATE_LIMIT_GENERAL_PER_MINUTE` y se desactiva con `RATE_LIMIT_ENABLED=false`.
 - Mismas limitaciones que `LoginRateLimiter`: estado en memoria, se reinicia al redesplegar y no se
   comparte entre instancias. Por IP solamente: varios usuarios tras una misma IP comparten cupo.
@@ -64,7 +106,10 @@
 - Actuator solo expone `health`, sin detalles (`show-details=never`): sirve a un monitor externo o a
   la comprobación de salud de la plataforma sin filtrar información interna. `GET /actuator/health`
   es la única ruta pública de `/actuator`; el resto cae en el «denegar por defecto» del `JwtFilter`.
-- `GET /api/ping` se mantiene: lo usa `keep-alive.yml` y además hace una consulta real a la base.
+- `GET /api/ping` se mantiene: lo usa `keep-alive.yml` y además hace una consulta real a la base. El resultado se
+  reutiliza 15 segundos: hay cuatro conexiones y una consulta por petición permitía ocuparlas todas desde fuera.
+- El registro `seguridad` anota los accesos (correctos, fallidos y bloqueados), las altas de trabajadores y los límites
+  alcanzados, con la IP. De lo que alguien teclea como cuenta solo guarda el inicio de un hash.
 - Logs en JSON: el perfil `json` (`SPRING_PROFILES_ACTIVE=json`) activa el formato ECS nativo de Spring
   Boot, sin dependencias nuevas. Cada línea es un JSON con el mensaje, el nivel y el `idPeticion` del MDC,
   que los agregadores (Grafana Loki, Datadog, etc.) indexan sin configurar patrones. Por defecto se
@@ -89,6 +134,15 @@
   Si falla, se copia el hash nuevo que muestra el error a `frontend/vercel.json`.
 - `Cross-Origin-Opener-Policy: same-origin` ya se aplica. HSTS lo añade Vercel en su dominio.
 
+## Sesiones y arranque en el frontend
+
+- **La sesión se abre con el perfil ya cargado** (`Autenticacion.abrirSesion`): ninguna vista ve un token sin usuario. Si el perfil falla, no se guarda nada.
+- **Se comparte entre pestañas** cuando se marca «Recordarme»: al cerrarla en una, las demás salen de las páginas privadas.
+- **Administración**: la cookie no se puede leer desde la web, así que tras recargar se pregunta a `GET /api/admin/sesion`. La API está en otro dominio y Safari o el modo incógnito descartan esa cookie; el acceso lo detecta y explica cómo permitirla. Se evitaría sirviendo la API desde un subdominio propio.
+- **Arranque en frío**: Render duerme el servidor. Al abrir la web se llama a `/api/ping`; si tarda más de 3,5 s aparece un aviso que no bloquea la página. Las lecturas se repiten hasta 90 s; las peticiones que modifican datos, nunca.
+- **Enlaces del correo**: el token se quita de la barra de direcciones y del historial nada más leerlo.
+- **`/.well-known/security.txt` caduca el 2027-12-01**: hay que renovar `Expires` antes de esa fecha.
+
 ## Revocación de sesiones de usuario
 
 - Cada cuenta tiene una `token_version` (columna `usuario.token_version`, migración V5). El JWT de usuario
@@ -105,11 +159,12 @@
 - Trabajadores y expertos usan el mismo mecanismo (`trabajador.token_version`, migración V8). La consulta exige además
   que la cuenta conserve el rol del token.
 
-## JWT comprimidos y cifrados
+## Biblioteca de JWT
 
-- JJWT 0.13 tiene un fallo sin versión corregida (CVE-2026-142242): al descomprimir un token cifrado no limita el
-  tamaño y puede agotar la memoria. La API solo emite tokens firmados y sin comprimir, así que `JwtUtil` rechaza antes
-  de procesarlos los que no tienen tres partes o son muy largos, y quita del lector los algoritmos de compresión.
+- Se usa Nimbus JOSE+JWT. JJWT 0.13 tiene un fallo sin versión corregida (CVE-2026-142242): al descomprimir un token
+  cifrado no limita el tamaño y puede agotar la memoria. No era aprovechable aquí, pero mantenía abierta la alerta.
+- `JwtUtil` solo lee tokens firmados, con el algoritmo HMAC que corresponde a la longitud de `JWT_SECRET` (HS256, HS384
+  o HS512). No se fía del que declara el token. El formato es el mismo, así que el cambio no cerró ninguna sesión.
 
 ## Sesión de administración persistente (Spring Session JDBC)
 

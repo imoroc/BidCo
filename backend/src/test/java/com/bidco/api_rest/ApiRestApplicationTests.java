@@ -14,8 +14,8 @@ class ApiRestApplicationTests {
         JwtUtil jwtUtil = new JwtUtil(VALID_SECRET, 3600000L);
         String token = jwtUtil.generateToken("42", "USER");
 
-        assertEquals("42", jwtUtil.getClaims(token).getSubject());
-        assertEquals("USER", jwtUtil.getClaims(token).get("role", String.class));
+        assertEquals("42", jwtUtil.verificar(token).sujeto());
+        assertEquals("USER", jwtUtil.verificar(token).rol());
     }
 
     @Test
@@ -28,7 +28,7 @@ class ApiRestApplicationTests {
         JwtUtil jwtUtil = new JwtUtil(VALID_SECRET, 3600000L);
         String token = jwtUtil.generateToken("42", "USER");
 
-        assertThrows(Exception.class, () -> jwtUtil.getClaims(token + "tampered"));
+        assertThrows(Exception.class, () -> jwtUtil.verificar(token + "tampered"));
     }
 
     @Test
@@ -37,7 +37,7 @@ class ApiRestApplicationTests {
         String token = jwtUtil.generateToken("42", "USER");
         Thread.sleep(20);
 
-        assertThrows(Exception.class, () -> jwtUtil.getClaims(token));
+        assertThrows(Exception.class, () -> jwtUtil.verificar(token));
     }
 
     @Test
@@ -49,9 +49,7 @@ class ApiRestApplicationTests {
     void jwtDeUsuarioLlevaLaVersionDeSesionYElDeTrabajadorNo() {
         JwtUtil jwtUtil = new JwtUtil(VALID_SECRET, 3600000L);
 
-        assertEquals(5, jwtUtil.getClaims(jwtUtil.generateToken("42", "USER", 5))
-                .get(JwtUtil.CLAIM_VERSION, Integer.class));
-        assertNull(jwtUtil.getClaims(jwtUtil.generateToken("42", "EXPERT"))
-                .get(JwtUtil.CLAIM_VERSION, Integer.class));
+        assertEquals(5, jwtUtil.verificar(jwtUtil.generateToken("42", "USER", 5)).version());
+        assertNull(jwtUtil.verificar(jwtUtil.generateToken("42", "EXPERT")).version());
     }
 }

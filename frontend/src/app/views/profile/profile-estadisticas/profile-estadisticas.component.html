@@ -3,7 +3,12 @@
   <p>Resumen de tu actividad y rendimiento en la plataforma.</p>
 </div>
 
-<div class="stats-dashboard">
+@if (errorCarga) {
+  <p class="form-message form-message-error" role="alert">{{ errorCarga }}</p>
+  <button type="button" class="btn-secondary" (click)="loadStats()">Reintentar</button>
+}
+
+<div class="stats-dashboard" [style.display]="errorCarga ? 'none' : null">
   <div class="stats-grid">
     <div class="stat-widget">
       <span class="stat-title">Pujas Participadas</span>

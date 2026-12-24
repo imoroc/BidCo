@@ -20,7 +20,7 @@ public class Usuario {
     private String correoElectronico;
     @Column(name = "password", nullable = false)
     private String contrasena;
-    @Column(nullable = false)
+    @Column(nullable = false, precision = 14, scale = 2)
     private BigDecimal saldo;
     @Column(nullable = false)
     private int puntos;

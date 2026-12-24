@@ -15,6 +15,7 @@ import com.bidco.api_rest.service.contract.PujaService;
 import com.bidco.api_rest.service.contract.SubastaEventosService;
 import com.bidco.api_rest.exception.CorreoNoVerificadoException;
 import com.bidco.api_rest.exception.ForbiddenException;
+import com.bidco.api_rest.util.NombresDeUsuario;
 import jakarta.persistence.EntityNotFoundException;
 
 import java.math.BigDecimal;
@@ -201,20 +202,16 @@ public class PujaServiceImpl implements PujaService {
 
     @Override
     public PujaResponseDTO buscarPujaPorId(Long id, Long usuarioId) {
-        Puja puja = pujaRepository.findById(id)
+        // Solo la ve quien la hizo. La de otra persona responde como si no existiera, para no revelar cuáles hay.
+        return pujaRepository.findById(id)
+                .filter(puja -> puja.getPujador() != null && puja.getPujador().getUsuarioID().equals(usuarioId))
+                .map(pujaMapper::pujaToPujaResponseDTO)
                 .orElseThrow(() -> new EntityNotFoundException("Puja no encontrada"));
-
-        // Las pujas de una subasta a ciegas en curso solo las ve quien las hizo.
-        boolean esPropia = puja.getPujador() != null && puja.getPujador().getUsuarioID().equals(usuarioId);
-        if (!esPropia) {
-            comprobarPujasVisibles(puja.getSubasta());
-        }
-
-        return pujaMapper.pujaToPujaResponseDTO(puja);
     }
 
     @Override
-    public PujaResponseDTO obtenerPujaMasAlta(Long subastaId) {
+    @Transactional(readOnly = true)
+    public PujaHistorialDTO obtenerPujaMasAlta(Long subastaId) {
         Subasta subasta = subastaRepository.findById(subastaId)
                 .orElseThrow(() -> new EntityNotFoundException("La subasta no existe"));
         comprobarPujasVisibles(subasta);
@@ -224,7 +221,7 @@ public class PujaServiceImpl implements PujaService {
             throw new EntityNotFoundException("No hay pujas para esta subasta");
         }
 
-        return pujaMapper.pujaToPujaResponseDTO(pujaMaxima);
+        return anonima(pujaMaxima);
     }
 
     @Override
@@ -240,20 +237,11 @@ public class PujaServiceImpl implements PujaService {
         comprobarPujasVisibles(subasta);
 
         return pujaRepository.findHistorialBySubastaId(subastaId).stream()
-                .map(p -> new PujaHistorialDTO(enmascarar(p.getPujador()), p.getImporte(), p.getFecha()))
+                .map(PujaServiceImpl::anonima)
                 .toList();
     }
 
-    /** Quien pidió pujar de forma anónima no aparece; el resto, solo con la inicial: «j***». */
-    private static String enmascarar(Usuario pujador) {
-        if (pujador == null || Boolean.TRUE.equals(pujador.getPrivacidadAnonimoPujas())) {
-            return "Anónimo";
-        }
-        String nombre = pujador.getNombreUsuario();
-        if (nombre == null || nombre.isBlank()) {
-            return "Anónimo";
-        }
-        return nombre.substring(0, nombre.offsetByCodePoints(0, 1)) + "***";
+    private static PujaHistorialDTO anonima(Puja puja) {
+        return new PujaHistorialDTO(NombresDeUsuario.enmascarar(puja.getPujador()), puja.getImporte(), puja.getFecha());
     }
-
 }

@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
 import { HeaderComponent } from '../../components/header/header.component';
@@ -35,6 +36,7 @@ import { ListadoFiltrado, TAMANO_PAGINA } from '../../utils/listado-filtrado';
 })
 export class HistorialComponent implements OnInit {
     private readonly authService = inject(AuthService);
+    private readonly destroyRef = inject(DestroyRef);
     private readonly subastaService = inject(SubastaService);
     private readonly deSubastas = inject(ActivatedRoute).snapshot.data['historial'] === 'subastas';
     private filtro?: Filtro;
@@ -46,10 +48,10 @@ export class HistorialComponent implements OnInit {
         params => this.deSubastas
             ? this.subastaService.getSubastasFiltradasMisSubastas(params, this.userId!)
             : this.subastaService.getSubastasFiltradasMisPujas(params, this.userId!),
-        inject(DestroyRef), undefined, TAMANO_PAGINA);
+        this.destroyRef, undefined, TAMANO_PAGINA);
 
     ngOnInit() {
-        this.authService.currentUser$.subscribe(user => {
+        this.authService.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(user => {
             if (user && user.usuarioID !== this.userId) {
                 this.userId = user.usuarioID;
                 // El filtro puede haber llegado antes que el usuario.
@@ -61,11 +63,7 @@ export class HistorialComponent implements OnInit {
     /** La subasta se retiró: sale del listado y se refresca el perfil (se devuelven los puntos de crearla). */
     subastaCancelada(id: number) {
         this.listado.items.update(items => items.filter(s => s.subastaID !== id));
-        if (this.userId !== null) {
-            this.authService.loadUserProfile(this.userId).subscribe({
-                next: usuario => this.authService.setUser(usuario)
-            });
-        }
+        this.authService.refrescarPerfil();
     }
 
     subastaActualizada(nueva: SubastaResponseDTO) {

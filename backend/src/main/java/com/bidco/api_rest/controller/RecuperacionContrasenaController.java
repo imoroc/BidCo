@@ -1,6 +1,7 @@
 package com.bidco.api_rest.controller;
 
 import com.bidco.api_rest.config.LoginRateLimiter;
+import com.bidco.api_rest.config.RegistroSeguridad;
 import com.bidco.api_rest.dto.usuario.RecuperarContrasenaDTO;
 import com.bidco.api_rest.dto.usuario.RestablecerContrasenaDTO;
 import com.bidco.api_rest.service.contract.RecuperacionContrasenaService;
@@ -34,12 +35,8 @@ public class RecuperacionContrasenaController {
     @PostMapping("/recuperar-contrasena")
     public ResponseEntity<Map<String, String>> solicitar(
             @Valid @RequestBody RecuperarContrasenaDTO dto, HttpServletRequest request) {
-        // Cada solicitud cuenta como intento, por IP y por correo (venga de donde venga), para evitar el envío
-        // masivo de correos y que se use la función para llenar el buzón de otra persona.
-        String porCorreo = rateLimiter.key("recuperar", dto.getCorreo(), "*");
-        String porIp = rateLimiter.key("recuperar-ip", "", request.getRemoteAddr());
-        rateLimiter.consumir(porIp, MAX_SOLICITUDES);
-        rateLimiter.consumir(porCorreo, MAX_SOLICITUDES);
+        // El tope por correo está en el servicio y no se avisa de él: aquí solo se limita a quien hace la petición.
+        rateLimiter.consumir(rateLimiter.key("recuperar-ip", "", request.getRemoteAddr()), MAX_SOLICITUDES);
 
         service.solicitar(dto.getCorreo());
         return ResponseEntity.accepted().body(Map.of("mensaje", MENSAJE_SOLICITUD));
@@ -54,9 +51,11 @@ public class RecuperacionContrasenaController {
             service.restablecer(dto.getToken(), dto.getContrasena());
         } catch (IllegalArgumentException e) {
             rateLimiter.recordFailure(clave);
+            RegistroSeguridad.sospechoso("restablecer-fallido", null, request.getRemoteAddr());
             throw e;
         }
         rateLimiter.reset(clave);
+        RegistroSeguridad.normal("contrasena-restablecida", null, request.getRemoteAddr());
         return ResponseEntity.ok(Map.of("mensaje", "Contraseña actualizada. Ya puedes iniciar sesión."));
     }
 }

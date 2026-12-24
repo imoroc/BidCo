@@ -45,8 +45,15 @@
           <a class="forgot-link" routerLink="/forgot-password">¿Has olvidado la contraseña?</a>
         </div>
 
-        <button type="submit" class="btn-primary" [disabled]="enviando">{{ enviando ? 'Accediendo…' : 'Acceder' }}</button>
+        <button type="submit" class="btn-primary" [disabled]="envio.enCurso()">{{ envio.enCurso() ? 'Accediendo…' : 'Acceder' }}</button>
       </form>
+
+      <div class="demo">
+        <p id="demo-ayuda">¿Solo quieres echar un vistazo? Entra sin registrarte: todo el dinero es virtual.</p>
+        <button type="button" class="btn-secondary" aria-describedby="demo-ayuda" [disabled]="envio.enCurso()" (click)="entrarEnDemo()">
+          Probar con una cuenta de demostración
+        </button>
+      </div>
 
     </div>
   </main>

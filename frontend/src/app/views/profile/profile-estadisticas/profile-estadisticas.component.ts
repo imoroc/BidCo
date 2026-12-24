@@ -3,6 +3,8 @@ import { Chart, registerables } from 'chart.js';
 import { UserService } from '../../../services/user.service';
 import { AuthService } from '../../../services/auth.service';
 import { Subject, takeUntil } from 'rxjs';
+import { mensajeDeError } from '../../../utils/errores-api';
+import { reintentarSiArranca } from '../../../utils/reintentos';
 
 Chart.register(...registerables);
 
@@ -20,6 +22,7 @@ export class ProfileEstadisticasComponent implements OnInit, AfterViewInit, OnDe
   participatedDraws = 0;
   wonDraws = 0;
   createdDraws = 0;
+  errorCarga = '';
 
   private destroy$ = new Subject<void>();
   private chart!: Chart;
@@ -43,11 +46,12 @@ export class ProfileEstadisticasComponent implements OnInit, AfterViewInit, OnDe
     if (this.chart) this.chart.destroy();
   }
 
-  private loadStats(): void {
+  loadStats(): void {
     const userId = this.authService.currentUser.value?.usuarioID;
+    this.errorCarga = '';
     if (userId) {
       this.userService.getUserStats(userId)
-        .pipe(takeUntil(this.destroy$))
+        .pipe(reintentarSiArranca(), takeUntil(this.destroy$))
         .subscribe({
           next: (stats) => {
             this.participatedBids = stats.participatedBids;
@@ -57,7 +61,8 @@ export class ProfileEstadisticasComponent implements OnInit, AfterViewInit, OnDe
             this.wonDraws = stats.wonDraws;
             this.createdDraws = stats.createdDraws;
             this.updateChart();
-          }
+          },
+          error: (err) => this.errorCarga = mensajeDeError(err, 'No se han podido cargar tus estadísticas.')
         });
     }
   }

@@ -1,8 +1,7 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { catchError, Observable } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { SesionStore } from './sesion.store';
 
 export interface UsuarioResponse {
   usuarioID: number;
@@ -18,6 +17,8 @@ export interface UsuarioResponse {
   puntos?: number;
   // Ausente en sesiones guardadas antes de existir la verificación: se trata como verificado.
   correoVerificado?: boolean;
+  /** Cuenta de demostración compartida: el servidor no deja cambiar sus datos ni eliminarla. */
+  demo?: boolean;
 }
 
 export interface UsuarioCreate {
@@ -63,26 +64,15 @@ export interface Stats {
 export class UserService {
   private apiUrl = `${environment.apiUrl}/usuarios`;
 
-  constructor(private http: HttpClient, private sesion: SesionStore) {}
+  constructor(private http: HttpClient) {}
 
   updateUser(id: number, usuario: UsuarioUpdate): Observable<UsuarioResponse> {
-    const token = this.sesion.tokenUsuario();
-    return this.http.put<UsuarioResponse>(`${this.apiUrl}/${id}`, usuario, {
-      headers: new HttpHeaders({ Authorization: `Bearer ${token}` })
-    });
+    return this.http.put<UsuarioResponse>(`${this.apiUrl}/${id}`, usuario);
   }
 
   // Devuelve un token nuevo: el cambio cierra las demás sesiones y esta debe seguir con el token actualizado.
   updatePassword(id: number, passwords: { currentPassword: string, newPassword: string }): Observable<{ token: string }> {
-    const token = this.sesion.tokenUsuario();
-    return this.http.patch<{ token: string }>(`${this.apiUrl}/${id}/password`, passwords, {
-      headers: new HttpHeaders({
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      })
-    }).pipe(catchError(error => {
-      throw new Error(error.error?.message || 'Error desconocido');
-    }));
+    return this.http.patch<{ token: string }>(`${this.apiUrl}/${id}/password`, passwords);
   }
 
   // Público: el enlace del correo se abre sin sesión.
@@ -91,29 +81,23 @@ export class UserService {
   }
 
   reenviarVerificacion(id: number): Observable<void> {
-    const token = this.sesion.tokenUsuario();
-    return this.http.post<void>(`${this.apiUrl}/${id}/reenviar-verificacion`, null, {
-      headers: new HttpHeaders({ Authorization: `Bearer ${token}` })
-    });
+    return this.http.post<void>(`${this.apiUrl}/${id}/reenviar-verificacion`, null);
   }
 
   // Copia en JSON de los datos del usuario (derecho de acceso y portabilidad).
   exportarDatos(id: number): Observable<Blob> {
-    const token = this.sesion.tokenUsuario();
-    return this.http.get(`${this.apiUrl}/${id}/exportar`, {
-      headers: new HttpHeaders({ Authorization: `Bearer ${token}` }),
-      responseType: 'blob'
-    });
+    return this.http.get(`${this.apiUrl}/${id}/exportar`, { responseType: 'blob' });
   }
 
   // La contraseña viaja en el cuerpo (nunca en la URL). Anonimiza la cuenta; el backend rechaza el borrado
   // si quedan subastas o sorteos sin cerrar.
   eliminarCuenta(id: number, contrasena: string): Observable<void> {
-    const token = this.sesion.tokenUsuario();
-    return this.http.delete<void>(`${this.apiUrl}/${id}`, {
-      headers: new HttpHeaders({ Authorization: `Bearer ${token}` }),
-      body: { contrasena }
-    });
+    return this.http.delete<void>(`${this.apiUrl}/${id}`, { body: { contrasena } });
+  }
+
+  /** Entra en la cuenta de demostración; 404 si está desactivada. */
+  entrarEnDemo(): Observable<{ token: string }> {
+    return this.http.post<{ token: string }>(`${this.apiUrl}/demo`, null);
   }
 
   registerUser(usuario: UsuarioCreate): Observable<UsuarioResponse> {

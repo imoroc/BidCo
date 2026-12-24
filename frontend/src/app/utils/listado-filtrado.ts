@@ -1,10 +1,11 @@
 import { DestroyRef, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpParams } from '@angular/common/http';
-import { Observable, Subject, catchError, map, of, retry, switchMap, tap, throwError, timer } from 'rxjs';
+import { Observable, Subject, catchError, map, of, switchMap, tap } from 'rxjs';
 
 import { Filtro } from '../services/auction.service';
 import { ocultarVencidas } from './fechas';
+import { reintentarSiArranca } from './reintentos';
 
 /**
  * Convierte el filtro de la interfaz en los parámetros de consulta que espera la API.
@@ -29,20 +30,6 @@ const MAX_PAGINAS_OCULTAS_SEGUIDAS = 5;
 
 interface Peticion { params: HttpParams; mostrarVencidas: boolean; acumular: boolean; }
 interface Resultado<T> { items: T[]; recibidos: number; error: boolean; peticion: Peticion; }
-
-/** Errores que suelen deberse a que el servidor aún está arrancando (plan gratuito de Render). */
-const ESTADOS_TRANSITORIOS = [0, 502, 503, 504];
-const REINTENTOS = 4;
-
-/** Reintenta con espera creciente solo los errores transitorios; el resto se propaga de inmediato. */
-function reintentarSiArranca<T>() {
-    return retry<T>({
-        count: REINTENTOS,
-        delay: (error, intento) => ESTADOS_TRANSITORIOS.includes(error?.status)
-            ? timer(Math.min(intento * 2000, 8000))
-            : throwError(() => error)
-    });
-}
 
 /**
  * Carga de un listado filtrado. Todas las peticiones pasan por un único flujo:
@@ -116,6 +103,15 @@ export class ListadoFiltrado<T> {
         }
         this.pagina++;
         this.pedir(true);
+    }
+
+    /** Repite lo que falló: la página adicional, si ya se ve algo, o el listado entero. */
+    reintentar() {
+        if (this.items().length > 0) {
+            this.cargarMas();
+        } else if (this.filtro) {
+            this.cargar(this.filtro);
+        }
     }
 
     private pedir(acumular: boolean) {

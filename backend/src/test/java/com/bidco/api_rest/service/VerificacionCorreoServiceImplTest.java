@@ -2,10 +2,13 @@ package com.bidco.api_rest.service;
 
 import com.bidco.api_rest.exception.ServicioNoDisponibleException;
 import com.bidco.api_rest.model.TokenVerificacionCorreo;
+import com.bidco.api_rest.config.RelojManual;
+import com.bidco.api_rest.config.RequestRateLimiter;
 import com.bidco.api_rest.model.Usuario;
 import com.bidco.api_rest.repository.TokenVerificacionCorreoRepository;
 import com.bidco.api_rest.repository.UsuarioRepository;
 import com.bidco.api_rest.service.contract.EmailService;
+import com.bidco.api_rest.service.impl.EnvioCorreo;
 import com.bidco.api_rest.service.impl.VerificacionCorreoServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +31,8 @@ class VerificacionCorreoServiceImplTest {
 
     private static final Instant AHORA = Instant.parse("2026-11-09T10:00:00Z");
 
+    private static final String CORREO = "ana@example.com";
+
     private UsuarioRepository usuarioRepository;
     private TokenVerificacionCorreoRepository tokenRepository;
     private EmailService emailService;
@@ -41,7 +46,7 @@ class VerificacionCorreoServiceImplTest {
         service = new VerificacionCorreoServiceImpl(
                 usuarioRepository,
                 tokenRepository,
-                emailService,
+                new EnvioCorreo(emailService, new RequestRateLimiter(new RelojManual())),
                 Clock.fixed(AHORA, ZoneId.of("Europe/Madrid")),
                 "https://bid-co.vercel.app/");
     }
@@ -49,7 +54,7 @@ class VerificacionCorreoServiceImplTest {
     private Usuario usuarioSinVerificar() {
         Usuario usuario = new Usuario();
         usuario.setUsuarioID(7L);
-        usuario.setCorreoElectronico("ana@example.com");
+        usuario.setCorreoElectronico(CORREO);
         usuario.setCorreoVerificado(false);
         return usuario;
     }
@@ -62,7 +67,7 @@ class VerificacionCorreoServiceImplTest {
         verify(tokenRepository).eliminarPorUsuario(7L);
         verify(tokenRepository).save(guardado.capture());
         ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
-        verify(emailService, timeout(2000)).enviar(eq("ana@example.com"), anyString(), html.capture());
+        verify(emailService, timeout(2000)).enviar(eq(CORREO), anyString(), html.capture());
 
         String contenido = html.getValue();
         String prefijo = "/verificar-correo?token=";
@@ -88,7 +93,7 @@ class VerificacionCorreoServiceImplTest {
         Usuario verificado = usuarioSinVerificar();
         verificado.setCorreoVerificado(true);
         when(emailService.estaDisponible()).thenReturn(true);
-        when(usuarioRepository.findById(7L)).thenReturn(Optional.of(verificado));
+        when(usuarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(verificado));
 
         service.reenviar(7L);
 
@@ -99,7 +104,7 @@ class VerificacionCorreoServiceImplTest {
     @Test
     void reenviarAUnaCuentaSinVerificarGeneraUnEnlaceNuevo() {
         when(emailService.estaDisponible()).thenReturn(true);
-        when(usuarioRepository.findById(7L)).thenReturn(Optional.of(usuarioSinVerificar()));
+        when(usuarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(usuarioSinVerificar()));
 
         service.reenviar(7L);
 
@@ -110,7 +115,7 @@ class VerificacionCorreoServiceImplTest {
     @Test
     void verificarConUnTokenValidoMarcaLaCuentaYLoInvalida() {
         Usuario usuario = usuarioSinVerificar();
-        TokenVerificacionCorreo registro = new TokenVerificacionCorreo(7L, hashDeToken("abc"), AHORA.plusSeconds(60));
+        TokenVerificacionCorreo registro = new TokenVerificacionCorreo(7L, CORREO, hashDeToken("abc"), AHORA.plusSeconds(60));
         when(tokenRepository.findByTokenHash(hashDeToken("abc"))).thenReturn(Optional.of(registro));
         when(usuarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(usuario));
 
@@ -122,8 +127,21 @@ class VerificacionCorreoServiceImplTest {
     }
 
     @Test
+    void unEnlaceNoVerificaUnCorreoDistintoDelQueLoRecibio() {
+        Usuario usuario = usuarioSinVerificar();
+        usuario.setCorreoElectronico("otra@example.com");
+        when(tokenRepository.findByTokenHash(hashDeToken("abc"))).thenReturn(
+                Optional.of(new TokenVerificacionCorreo(7L, CORREO, hashDeToken("abc"), AHORA.plusSeconds(60))));
+        when(usuarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(usuario));
+
+        assertThrows(IllegalArgumentException.class, () -> service.verificar("abc"));
+        assertFalse(usuario.isCorreoVerificado());
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
     void verificarConUnTokenCaducadoSeRechazaSinTocarLaCuenta() {
-        TokenVerificacionCorreo caducado = new TokenVerificacionCorreo(7L, hashDeToken("abc"), AHORA.minusSeconds(1));
+        TokenVerificacionCorreo caducado = new TokenVerificacionCorreo(7L, CORREO, hashDeToken("abc"), AHORA.minusSeconds(1));
         when(tokenRepository.findByTokenHash(hashDeToken("abc"))).thenReturn(Optional.of(caducado));
 
         assertThrows(IllegalArgumentException.class, () -> service.verificar("abc"));

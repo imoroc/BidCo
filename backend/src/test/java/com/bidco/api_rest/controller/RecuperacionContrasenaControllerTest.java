@@ -79,16 +79,6 @@ class RecuperacionContrasenaControllerTest {
     }
 
     @Test
-    void solicitarSeBloqueaTrasDemasiadasSolicitudesDelMismoCorreo() throws Exception {
-        for (int i = 0; i < INTENTOS_MAXIMOS; i++) {
-            solicitar("ana@example.com").andExpect(status().isAccepted());
-        }
-        solicitar("ana@example.com").andExpect(status().isTooManyRequests());
-
-        verify(servicio, times(INTENTOS_MAXIMOS)).solicitar("ana@example.com");
-    }
-
-    @Test
     void solicitarSeBloqueaPorDireccionAunqueCambieElCorreo() throws Exception {
         for (int i = 0; i < INTENTOS_MAXIMOS; i++) {
             solicitar("usuario" + i + "@example.com").andExpect(status().isAccepted());

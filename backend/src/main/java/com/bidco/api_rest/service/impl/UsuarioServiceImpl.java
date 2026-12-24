@@ -1,8 +1,13 @@
 package com.bidco.api_rest.service.impl;
 
+import com.bidco.api_rest.config.CuentasDemo;
 import com.bidco.api_rest.config.JwtUtil;
+import com.bidco.api_rest.config.RequestRateLimiter;
+import com.bidco.api_rest.exception.TooManyRequestsException;
+import com.bidco.api_rest.util.NombresDeUsuario;
 import com.bidco.api_rest.exception.ContrasenaActualIncorrectaException;
 import com.bidco.api_rest.dto.usuario.ExportacionDatosDTO;
+import com.bidco.api_rest.dto.usuario.GanadosDTO;
 import com.bidco.api_rest.dto.usuario.LoginDTO;
 import com.bidco.api_rest.dto.usuario.PerfilPublicoDTO;
 import com.bidco.api_rest.dto.usuario.PrivacidadDTO;
@@ -28,17 +33,19 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class UsuarioServiceImpl implements UsuarioService {
 
+    private static final long CUENTA_NUEVA = 0;
+    private static final int MAX_CAMBIOS_DE_CORREO = 3;
+    private static final BigDecimal MAX_SALDO = new BigDecimal("1000000");
     private static final BigDecimal MAX_RECARGA = new BigDecimal("10000");
 
     private final UsuarioRepository usuarioRepository;
-    private static final String NOMBRE_ANONIMO = "Anónimo";
-
     private final PujaRepository pujaRepository;
     private final SubastaRepository subastaRepository;
     private final PujaSorteoRepository pujaSorteoRepository;
@@ -48,6 +55,8 @@ public class UsuarioServiceImpl implements UsuarioService {
     private final TokenRecuperacionRepository tokenRecuperacionRepository;
     private final Clock clock;
     private final VerificacionCorreoService verificacionCorreoService;
+    private final RequestRateLimiter limitador;
+    private final CuentasDemo cuentasDemo;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     /** Hash de un valor aleatorio, para gastar el mismo tiempo cuando la cuenta no existe. */
     private final String hashDeRelleno = passwordEncoder.encode(UUID.randomUUID().toString());
@@ -62,7 +71,9 @@ public class UsuarioServiceImpl implements UsuarioService {
             JwtUtil jwtUtil,
             TokenRecuperacionRepository tokenRecuperacionRepository,
             Clock clock,
-            VerificacionCorreoService verificacionCorreoService) {
+            VerificacionCorreoService verificacionCorreoService,
+            RequestRateLimiter limitador,
+            CuentasDemo cuentasDemo) {
         this.usuarioRepository = usuarioRepository;
         this.usuarioMapper = usuarioMapper;
         this.pujaRepository = pujaRepository;
@@ -73,6 +84,8 @@ public class UsuarioServiceImpl implements UsuarioService {
         this.tokenRecuperacionRepository = tokenRecuperacionRepository;
         this.clock = clock;
         this.verificacionCorreoService = verificacionCorreoService;
+        this.limitador = limitador;
+        this.cuentasDemo = cuentasDemo;
     }
 
     @Override
@@ -80,12 +93,8 @@ public class UsuarioServiceImpl implements UsuarioService {
         if (dto == null) {
             throw new IllegalArgumentException("El usuario no puede ser nulo");
         }
-        if (usuarioRepository.findByNombreUsuario(dto.getNombreUsuario()).isPresent()) {
-            throw new IllegalStateException("El nombre de usuario ya está en uso");
-        }
-        if (usuarioRepository.findByCorreoElectronico(dto.getCorreoElectronico()).isPresent()) {
-            throw new IllegalStateException("El correo electrónico ya está registrado");
-        }
+        comprobarNombreLibre(dto.getNombreUsuario(), CUENTA_NUEVA);
+        comprobarCorreoLibre(dto.getCorreoElectronico(), CUENTA_NUEVA);
 
         Usuario usuario = usuarioMapper.usuarioCreateDTOToUsuario(dto);
         usuario.setContrasena(passwordEncoder.encode(dto.getContraseña()));
@@ -99,7 +108,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         if (verificable) {
             verificacionCorreoService.enviar(guardado);
         }
-        return usuarioMapper.usuarioToUsuarioResponseDTO(guardado);
+        return respuesta(guardado);
     }
 
     @Override
@@ -108,12 +117,14 @@ public class UsuarioServiceImpl implements UsuarioService {
         Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
 
-        usuarioRepository.findByNombreUsuario(dto.getNombreUsuario())
-                .filter(otro -> !otro.getUsuarioID().equals(id))
-                .ifPresent(otro -> { throw new IllegalStateException("El nombre de usuario ya está en uso"); });
-        usuarioRepository.findByCorreoElectronico(dto.getCorreoElectronico())
-                .filter(otro -> !otro.getUsuarioID().equals(id))
-                .ifPresent(otro -> { throw new IllegalStateException("El correo electrónico ya está registrado"); });
+        cuentasDemo.impedirCambios(usuario);
+
+        if (!dto.getNombreUsuario().equals(usuario.getNombreUsuario())) {
+            if (!dto.getNombreUsuario().matches(NombresDeUsuario.FORMATO)) {
+                throw new IllegalArgumentException(NombresDeUsuario.AYUDA);
+            }
+            comprobarNombreLibre(dto.getNombreUsuario(), id);
+        }
 
         // Cambiar de correo obliga a confirmar el nuevo, igual que al registrarse.
         boolean cambiaElCorreo = !dto.getCorreoElectronico().equalsIgnoreCase(usuario.getCorreoElectronico());
@@ -124,6 +135,10 @@ public class UsuarioServiceImpl implements UsuarioService {
             if (dto.getContrasenaActual() == null
                     || !passwordEncoder.matches(dto.getContrasenaActual(), usuario.getContrasena())) {
                 throw new ContrasenaActualIncorrectaException("Para cambiar el correo, escribe tu contraseña actual");
+            }
+            comprobarCorreoLibre(dto.getCorreoElectronico(), id);
+            if (limitador.tryAcquire("cambio-correo:" + id, MAX_CAMBIOS_DE_CORREO, Duration.ofDays(1)) > 0) {
+                throw new TooManyRequestsException("Has cambiado de correo demasiadas veces. Inténtalo mañana.");
             }
             // Los enlaces de recuperación enviados al correo anterior dejan de servir.
             tokenRecuperacionRepository.eliminarPorUsuario(id);
@@ -145,21 +160,39 @@ public class UsuarioServiceImpl implements UsuarioService {
             verificacionCorreoService.enviar(guardado);
             verificacionCorreoService.avisarDelCambio(correoAnterior);
         }
-        return usuarioMapper.usuarioToUsuarioResponseDTO(guardado);
+        return respuesta(guardado);
+    }
+
+    private UsuarioResponseDTO respuesta(Usuario usuario) {
+        UsuarioResponseDTO dto = usuarioMapper.usuarioToUsuarioResponseDTO(usuario);
+        dto.setDemo(cuentasDemo.incluye(usuario));
+        return dto;
+    }
+
+    private void comprobarNombreLibre(String nombre, long propia) {
+        if (cuentasDemo.esReservado(nombre) || usuarioRepository.nombreOcupado(nombre, propia)) {
+            throw new IllegalStateException("El nombre de usuario ya está en uso");
+        }
+    }
+
+    private void comprobarCorreoLibre(String correo, long propia) {
+        if (usuarioRepository.correoOcupado(correo, propia)) {
+            throw new IllegalStateException("El correo electrónico ya está registrado");
+        }
     }
 
     @Override
     public UsuarioResponseDTO buscarUsuarioPorId(Long id) {
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario con ID " + id + " no encontrado"));
-        return usuarioMapper.usuarioToUsuarioResponseDTO(usuario);
+        return respuesta(usuario);
     }
 
     @Override
     public UsuarioResponseDTO buscarUsuarioPorNombreUsuario(String nombreUsuario) {
         Usuario usuario = usuarioRepository.findByNombreUsuario(nombreUsuario)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
-        return usuarioMapper.usuarioToUsuarioResponseDTO(usuario);
+        return respuesta(usuario);
     }
 
     @Override
@@ -179,23 +212,38 @@ public class UsuarioServiceImpl implements UsuarioService {
     private PerfilPublicoDTO toPublicProfile(Usuario usuario) {
         // El nombre de quien pidió ser anónimo no sale del servidor: ocultarlo solo en la web lo dejaba a la vista
         // de cualquiera que mirase la respuesta.
-        boolean anonimo = Boolean.TRUE.equals(usuario.getPrivacidadAnonimoPujas());
-        return new PerfilPublicoDTO(anonimo ? NOMBRE_ANONIMO : usuario.getNombreUsuario(), anonimo);
+        boolean anonimo = Boolean.TRUE.equals(usuario.getPrivacidadAnonimoPujas())
+                || Boolean.FALSE.equals(usuario.getPrivacidadPerfilVisible());
+        return new PerfilPublicoDTO(anonimo ? NombresDeUsuario.ANONIMO : usuario.getNombreUsuario(), anonimo);
     }
 
     @Override
     public String login(LoginDTO loginDTO) {
-        Optional<Usuario> usuarioOpt = usuarioRepository.findByNombreUsuario(loginDTO.getIdentificador());
-        if (usuarioOpt.isEmpty()) {
-            usuarioOpt = usuarioRepository.findByCorreoElectronico(loginDTO.getIdentificador());
-        }
+        String identificador = loginDTO.getIdentificador();
+        // Con arroba es siempre un correo: si alguien se llamara como el correo de otra persona, no le quitaría el acceso.
+        Optional<Usuario> usuarioOpt = identificador.contains("@")
+                ? usuarioRepository.findByCorreoElectronico(identificador)
+                : usuarioRepository.findByNombreUsuario(identificador);
         // Se compara siempre, aunque la cuenta no exista: si no, la respuesta más rápida lo revelaría.
         String hash = usuarioOpt.map(Usuario::getContrasena).orElse(hashDeRelleno);
         boolean coincide = passwordEncoder.matches(loginDTO.getContrasena(), hash);
         if (usuarioOpt.isEmpty() || !coincide) {
             throw new AuthenticationFailedException("Credenciales incorrectas");
         }
-        Usuario usuario = usuarioOpt.get();
+        return emitirToken(usuarioOpt.get());
+    }
+
+    @Override
+    public String loginDemo() {
+        return cuentasDemo.nombres().stream()
+                .map(usuarioRepository::findByNombreUsuario)
+                .flatMap(Optional::stream)
+                .findFirst()
+                .map(this::emitirToken)
+                .orElseThrow(() -> new EntityNotFoundException("No hay ninguna cuenta de demostración disponible"));
+    }
+
+    private String emitirToken(Usuario usuario) {
         return jwtUtil.generateToken(usuario.getUsuarioID().toString(), "USER", usuario.getTokenVersion());
     }
 
@@ -205,6 +253,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
 
+        cuentasDemo.impedirCambios(usuario);
         if (currentPassword == null || !passwordEncoder.matches(currentPassword, usuario.getContrasena())) {
             throw new ContrasenaActualIncorrectaException("Contraseña actual incorrecta");
         }
@@ -216,7 +265,9 @@ public class UsuarioServiceImpl implements UsuarioService {
         // Cierra las sesiones abiertas en otros dispositivos; la actual recibe un token nuevo y sigue activa.
         usuario.invalidarSesiones();
         usuarioRepository.save(usuario);
-        return jwtUtil.generateToken(usuario.getUsuarioID().toString(), "USER", usuario.getTokenVersion());
+        // Un enlace de recuperación pedido antes ya no debe servir para volver a cambiarla.
+        tokenRecuperacionRepository.eliminarPorUsuario(id);
+        return emitirToken(usuario);
     }
 
     @Override
@@ -235,10 +286,11 @@ public class UsuarioServiceImpl implements UsuarioService {
     public UsuarioResponseDTO actualizarPrivacidad(Long id, PrivacidadDTO dto) {
         Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
+        cuentasDemo.impedirCambios(usuario);
         usuario.setPrivacidadAnonimoPujas(dto.getPrivacidadAnonimoPujas());
         usuario.setPrivacidadEstadisticas(dto.getPrivacidadEstadisticas());
         usuario.setPrivacidadPerfilVisible(dto.getPrivacidadPerfilVisible());
-        return usuarioMapper.usuarioToUsuarioResponseDTO(usuarioRepository.save(usuario));
+        return respuesta(usuarioRepository.save(usuario));
     }
 
     @Override
@@ -254,6 +306,11 @@ public class UsuarioServiceImpl implements UsuarioService {
     }
 
     @Override
+    public GanadosDTO getGanados(Long usuarioId) {
+        return new GanadosDTO(subastaRepository.findIdsGanadasPor(usuarioId), sorteoRepository.findIdsGanadosPor(usuarioId));
+    }
+
+    @Override
     @Transactional
     public BigDecimal recargarSaldo(Long usuarioId, BigDecimal cantidad) {
         if (cantidad == null || cantidad.compareTo(BigDecimal.ZERO) <= 0) {
@@ -266,7 +323,11 @@ public class UsuarioServiceImpl implements UsuarioService {
         // Con bloqueo de fila para no perder recargas frente a pujas u otras recargas simultáneas.
         Usuario usuario = usuarioRepository.findByIdForUpdate(usuarioId)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
-        usuario.setSaldo(usuario.getSaldo().add(cantidad));
+        BigDecimal saldo = usuario.getSaldo().add(cantidad);
+        if (saldo.compareTo(MAX_SALDO) > 0) {
+            throw new IllegalArgumentException("El saldo no puede superar 1.000.000 €");
+        }
+        usuario.setSaldo(saldo);
         usuarioRepository.save(usuario);
         return usuario.getSaldo();
     }
@@ -282,6 +343,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
 
+        cuentasDemo.impedirCambios(usuario);
         if (contrasena == null || !passwordEncoder.matches(contrasena, usuario.getContrasena())) {
             throw new ContrasenaActualIncorrectaException("Contraseña incorrecta");
         }
@@ -294,10 +356,12 @@ public class UsuarioServiceImpl implements UsuarioService {
                     "No puedes eliminar la cuenta mientras tengas subastas o sorteos sin cerrar");
         }
 
-        // El nombre y el correo son únicos y obligatorios: se sustituyen por valores derivados del id.
+        // El nombre y el correo son únicos y obligatorios. Los sustitutos llevan una parte aleatoria: si se pudieran
+        // adivinar, bastaría con registrarlos antes para que esta persona no pudiera borrar su cuenta.
+        String sufijo = id + "-" + UUID.randomUUID();
         // La contraseña pasa a un hash de un valor aleatorio que nadie conoce, así que no se puede entrar.
-        usuario.setNombreUsuario("usuario-eliminado-" + id);
-        usuario.setCorreoElectronico("eliminado-" + id + "@anonimo.invalid");
+        usuario.setNombreUsuario("usuario-eliminado-" + sufijo);
+        usuario.setCorreoElectronico("eliminado-" + sufijo + "@anonimo.invalid");
         usuario.setContrasena(passwordEncoder.encode(UUID.randomUUID().toString()));
         usuario.setSaldo(BigDecimal.ZERO);
         usuario.setPuntos(0);

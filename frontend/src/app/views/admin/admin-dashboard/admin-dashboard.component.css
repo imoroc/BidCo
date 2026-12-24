@@ -39,7 +39,7 @@
   min-height: var(--objetivo-tactil);
   font: inherit;
   font-weight: 600;
-  color: var(--color-error);
+  color: var(--color-error-fuerte);
   background: var(--color-error-fondo);
   border: 1px solid var(--color-error-borde);
   border-radius: var(--radio-pill);

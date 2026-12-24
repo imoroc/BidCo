@@ -6,6 +6,7 @@ import com.bidco.api_rest.mapper.ComentarioMapper;
 import com.bidco.api_rest.model.Comentario;
 import com.bidco.api_rest.model.Trabajador;
 import com.bidco.api_rest.repository.ComentarioRepository;
+import com.bidco.api_rest.repository.TrabajadorRepository;
 import com.bidco.api_rest.service.impl.ComentarioServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,13 +22,15 @@ class ComentarioServiceImplTest {
 
     private ComentarioRepository comentarioRepository;
     private ComentarioMapper comentarioMapper;
+    private TrabajadorRepository trabajadorRepository;
     private ComentarioServiceImpl service;
 
     @BeforeEach
     void setUp() {
         comentarioRepository = mock(ComentarioRepository.class);
         comentarioMapper = mock(ComentarioMapper.class);
-        service = new ComentarioServiceImpl(comentarioRepository, comentarioMapper);
+        trabajadorRepository = mock(TrabajadorRepository.class);
+        service = new ComentarioServiceImpl(comentarioRepository, comentarioMapper, trabajadorRepository);
     }
 
     private ComentarioCreateDTO dto(Long trabajadorId) {
@@ -45,11 +48,15 @@ class ComentarioServiceImplTest {
     @Test
     void anadirUsaElTrabajadorAutenticadoYNoElDelCuerpo() {
         ComentarioCreateDTO dto = dto(2L);
-        when(comentarioMapper.comentarioCreateDTOToComentario(any())).thenReturn(new Comentario());
+        Comentario nuevo = new Comentario();
+        Trabajador autor = new Trabajador();
+        when(comentarioMapper.comentarioCreateDTOToComentario(any())).thenReturn(nuevo);
+        when(trabajadorRepository.findById(5L)).thenReturn(Optional.of(autor));
         when(comentarioRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         service.añadirComentario(5L, dto);
 
+        assertSame(autor, nuevo.getTrabajador());
         assertEquals(5L, dto.getTrabajadorId());
         verify(comentarioMapper).comentarioCreateDTOToComentario(dto);
     }

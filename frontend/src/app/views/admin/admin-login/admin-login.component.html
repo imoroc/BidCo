@@ -8,8 +8,20 @@
       </header>
 
       @if (error) {
-        <div class="alert-error">
+        <div class="alert-error" role="alert">
           <span>{{ error }}</span>
+        </div>
+      }
+      @if (cookieBloqueada) {
+        <div class="cookie-bloqueada" role="alert">
+          <p><strong>Tu navegador bloquea las cookies de terceros.</strong> Las credenciales son correctas, pero la sesión
+            de administración se guarda en una cookie del servidor de la API, que está en otro dominio.</p>
+          <p>Permítelas para esta web y vuelve a entrar:</p>
+          <ul>
+            <li>Chrome o Edge: sal del modo incógnito o pulsa el icono del ojo en la barra de direcciones y permite las cookies de terceros.</li>
+            <li>Safari: en Ajustes, Privacidad, desactiva «Impedir seguimiento entre sitios».</li>
+            <li>Firefox: pulsa el escudo de la barra de direcciones y desactiva la protección en este sitio.</li>
+          </ul>
         </div>
       }
 
@@ -24,7 +36,7 @@
           <input id="password" type="password" [(ngModel)]="password" name="password" required autocomplete="current-password" placeholder="••••••••" />
         </div>
 
-        <button class="btn-admin" type="submit">Entrar al Sistema</button>
+        <button class="btn-admin" type="submit" [disabled]="envio.enCurso()">{{ envio.enCurso() ? 'Comprobando…' : 'Entrar al Sistema' }}</button>
       </form>
     </div>
   </div>

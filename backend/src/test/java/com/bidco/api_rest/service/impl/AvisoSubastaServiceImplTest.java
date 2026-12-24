@@ -1,5 +1,8 @@
 package com.bidco.api_rest.service.impl;
 
+import com.bidco.api_rest.config.CuentasDemo;
+import com.bidco.api_rest.config.RelojManual;
+import com.bidco.api_rest.config.RequestRateLimiter;
 import com.bidco.api_rest.model.Subasta;
 import com.bidco.api_rest.model.Usuario;
 import com.bidco.api_rest.service.contract.EmailService;
@@ -26,6 +29,7 @@ class AvisoSubastaServiceImplTest {
 
     private EmailService emailService;
     private AvisoSubastaServiceImpl avisos;
+    private RelojManual reloj;
     private Subasta subasta;
     private Usuario usuario;
 
@@ -33,7 +37,10 @@ class AvisoSubastaServiceImplTest {
     void preparar() {
         emailService = mock(EmailService.class);
         when(emailService.estaDisponible()).thenReturn(true);
-        avisos = new AvisoSubastaServiceImpl(emailService, "https://ejemplo.test/");
+        reloj = new RelojManual();
+        RequestRateLimiter limitador = new RequestRateLimiter(reloj);
+        avisos = new AvisoSubastaServiceImpl(new EnvioCorreo(emailService, limitador), limitador,
+                new CuentasDemo(java.util.List.of("demo")), "https://ejemplo.test/");
 
         subasta = new Subasta();
         subasta.setSubastaID(42L);
@@ -55,6 +62,19 @@ class AvisoSubastaServiceImplTest {
         assertTrue(html.getValue().contains("https://ejemplo.test/auction/product/42"));
         assertTrue(html.getValue().contains("Reloj &lt;b&gt;antiguo&lt;/b&gt;"));
         assertFalse(html.getValue().contains("<b>antiguo"));
+    }
+
+    @Test
+    void variasPujasSeguidasAvisanUnaSolaVezCadaMediaHora() {
+        for (int i = 0; i < 10; i++) {
+            avisos.pujaSuperada(usuario, subasta, new BigDecimal(20 + i));
+        }
+        verify(emailService, after(300).times(1)).enviar(anyString(), anyString(), anyString());
+
+        reloj.avanzar(AvisoSubastaServiceImpl.ENTRE_AVISOS_DE_SUPERADA);
+        avisos.pujaSuperada(usuario, subasta, new BigDecimal("40"));
+
+        verify(emailService, timeout(2000).times(2)).enviar(anyString(), anyString(), anyString());
     }
 
     @Test
@@ -83,6 +103,15 @@ class AvisoSubastaServiceImplTest {
         usuario.setCorreoElectronico("eliminado-1@anonimo.invalid");
 
         avisos.pujaSuperada(usuario, subasta, BigDecimal.TEN);
+
+        verify(emailService, after(300).never()).enviar(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void unaCuentaDeDemostracionNoRecibeAvisos() {
+        usuario.setNombreUsuario("demo");
+
+        avisos.subastaGanada(usuario, subasta, BigDecimal.TEN);
 
         verify(emailService, after(300).never()).enviar(anyString(), anyString(), anyString());
     }

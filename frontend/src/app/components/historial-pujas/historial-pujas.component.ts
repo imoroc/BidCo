@@ -14,6 +14,7 @@ import { ProductoService, PujaHistorialDto } from '../../services/product.servic
       <h2 id="historial-titulo">Historial de pujas</h2>
       @if (errorCarga) {
         <p class="historial-nota" role="status">No se ha podido cargar el historial.</p>
+        <button type="button" class="btn-secondary" (click)="cargar()">Reintentar</button>
       } @else if (cargado && pujas.length === 0) {
         <p class="historial-nota">Todavía no hay pujas. Sé el primero.</p>
       } @else if (pujas.length > 0) {
@@ -101,6 +102,10 @@ export class HistorialPujasComponent implements OnChanges {
   }
 
   ngOnChanges(): void {
+    this.cargar();
+  }
+
+  cargar(): void {
     this.peticion?.unsubscribe();
     this.peticion = this.productos.obtenerHistorialPujas(this.subastaId).subscribe({
       next: pujas => {

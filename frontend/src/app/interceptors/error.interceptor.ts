@@ -1,31 +1,36 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
-import { inject } from '@angular/core';
-import { Router } from '@angular/router';
+import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
+import { Injector, inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { AuthService } from '../services/auth.service';
-import { SesionStore } from '../services/sesion.store';
+import { EN_SEGUNDO_PLANO } from '../services/autenticacion.base';
+import { SesionCaducadaService } from '../services/sesion-caducada.service';
+
+/** Aquí un 401 significa «credenciales incorrectas» o «no hay sesión», no que haya caducado. */
+const SIN_SESION_PREVIA = /\/(login|admin\/sesion)\/?$/;
+
+/** Peticiones de administración: van con la cookie de sesión y la cabecera contra CSRF. */
+const esDeAdministracion = (req: HttpRequest<unknown>) =>
+  req.url.startsWith(`${environment.apiUrl}/admin/`) || req.headers.has('X-Requested-With');
 
 /**
- * Si la API responde 401 a una petición autenticada, la sesión ha caducado:
- * se limpian las credenciales locales y se lleva al usuario al login.
+ * Si la API responde 401 a una petición con sesión, la sesión ha caducado: se cierra la que corresponda
+ * (administración, usuario o experto) y se lleva a su pantalla de acceso.
  */
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
-  const authService = inject(AuthService);
-  const router = inject(Router);
-  const sesion = inject(SesionStore);
+  // Los servicios se piden al fallar y no antes: la propia sesión hace peticiones mientras se construye.
+  const injector = inject(Injector);
 
   return next(req).pipe(
     catchError((error: unknown) => {
-      const esApiPropia = req.url.startsWith(environment.apiUrl);
-      const enviabaToken = req.headers.has('Authorization');
-      const esLogin = /\/login\/?$/.test(req.url);
-
-      if (error instanceof HttpErrorResponse && error.status === 401 && esApiPropia && enviabaToken && !esLogin) {
-        const eraExperto = sesion.rol() === 'expert';
-        authService.logout();
-        sesion.limpiarExperto();
-        router.navigate([eraExperto ? '/expert' : '/login']);
+      const caducada = error instanceof HttpErrorResponse && error.status === 401
+        && req.url.startsWith(environment.apiUrl) && !SIN_SESION_PREVIA.test(req.url);
+      if (caducada) {
+        const sesiones = injector.get(SesionCaducadaService);
+        if (esDeAdministracion(req)) {
+          sesiones.cerrarAdministracion();
+        } else {
+          sesiones.cerrar(req.headers.get('Authorization'), req.context.get(EN_SEGUNDO_PLANO));
+        }
       }
       return throwError(() => error);
     })

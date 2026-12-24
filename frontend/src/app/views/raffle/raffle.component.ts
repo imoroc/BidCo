@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
 import { ListadoFiltrado, TAMANO_PAGINA } from '../../utils/listado-filtrado';
@@ -12,8 +13,7 @@ import { FooterComponent } from "../../components/footer/footer.component";
 
 import { AuthService } from '../../services/auth.service';
 import { SorteoService, SorteoResponseDto, Filtro } from '../../services/raffle.service';
-import { AuthExpertService } from '../../services/auth.expert.service';
-import { SesionStore } from '../../services/sesion.store';
+import { SesionActivaService } from '../../services/sesion-activa.service';
 
 @Component({
   selector: 'app-raffle',
@@ -31,34 +31,24 @@ import { SesionStore } from '../../services/sesion.store';
   styleUrl: './raffle.component.css'
 })
 export class RaffleComponent {
-    private readonly sesion = inject(SesionStore);
-    listado = new ListadoFiltrado<SorteoResponseDto>(params => this.sorteoService.getSorteosPorFiltro(params), inject(DestroyRef), s => s.fechaFin, TAMANO_PAGINA);
+    private readonly sesionActiva = inject(SesionActivaService);
+    private readonly destroyRef = inject(DestroyRef);
+    listado = new ListadoFiltrado<SorteoResponseDto>(params => this.sorteoService.getSorteosPorFiltro(params), this.destroyRef, s => s.fechaFin, TAMANO_PAGINA);
     isLoggedIn = false;
     isExpert = false;
     userPoints = 0;
 
-    constructor(private authService: AuthService, private expertAuthService: AuthExpertService, private sorteoService: SorteoService) {}
+    constructor(private authService: AuthService, private sorteoService: SorteoService) {}
 
     ngOnInit() {
-        var storedUser;
-        this.authService.isLoggedIn$.subscribe((estado) => {
-            this.isLoggedIn = estado;
-            if(estado) storedUser = this.sesion.perfilUsuario();
+        this.sesionActiva.estado$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ conectado, esExperto }) => {
+            this.isLoggedIn = conectado;
+            this.isExpert = esExperto;
         });
-        
-        //Si no hay sesion de usuario se comprueba si hay sesion de experto
-        if(!this.isLoggedIn) {
-            this.expertAuthService.isLoggedIn$.subscribe((estado) => {
-                this.isLoggedIn = estado;
-                this.isExpert = estado;
-            });
-        }
 
-        if(storedUser) {
-            const user = JSON.parse(storedUser);
-            this.userPoints = user.puntos;
-        }
-        
+        this.authService.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((user) => {
+            if (user) this.userPoints = user.puntos ?? 0;
+        });
     }
 
     handleFilterApplied(filtro: Filtro) {

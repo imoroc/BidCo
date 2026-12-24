@@ -1,4 +1,4 @@
-import { MARGEN_CIERRE_MS, ahoraMs, cierreMs, estaVencida, hoyISO, mananaISO, ocultarVencidas, reiniciarReloj, sincronizarReloj, textoCuentaAtras } from './fechas';
+import { MARGEN_CIERRE_MS, PLAZO_SUBASTA, ahoraMs, cierreMs, enDiasISO, estaVencida, fueraDePlazo, hoyISO, mananaISO, ocultarVencidas, reiniciarReloj, sincronizarReloj, textoCuentaAtras } from './fechas';
 
 type Caso = [descripcion: string, entrada: string, esperado: string];
 
@@ -15,6 +15,26 @@ describe('fechas', () => {
         casos.forEach(([descripcion, instante, dia]) => {
             it(descripcion, () => expect(hoyISO(new Date(instante))).toBe(dia));
         });
+    });
+
+    it('enDiasISO cuenta los días en el calendario del servidor', () => {
+        expect(enDiasISO(90, new Date('2026-12-01T10:00:00Z'))).toBe('2027-03-01');
+        // En Madrid ya es día 2.
+        expect(enDiasISO(0, new Date('2026-12-01T23:30:00Z'))).toBe('2026-12-02');
+    });
+
+    describe('fueraDePlazo', () => {
+        const ahora = Date.parse('2026-12-01T10:00:00Z');
+        for (const [cierre, esperado] of [
+            ['2026-12-01T11:30', 'pronto'],
+            ['2026-12-01T12:30', null],
+            ['2026-12-01', null],
+            ['2027-03-01T10:59', null],
+            ['2027-03-01T11:01', 'tarde'],
+            ['2027-03-01', 'tarde']
+        ] as const) {
+            it(`${cierre} -> ${esperado}`, () => expect(fueraDePlazo(cierre, PLAZO_SUBASTA, ahora)).toBe(esperado));
+        }
     });
 
     describe('mananaISO', () => {

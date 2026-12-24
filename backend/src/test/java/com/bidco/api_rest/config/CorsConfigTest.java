@@ -114,4 +114,13 @@ class CorsConfigTest {
 
         assertEquals(403, response.getStatus());
     }
+
+    @Test
+    void enProduccionNoSeAdmitenOrigenesLocales() {
+        String[] configurados = {"http://localhost:4200", " https://bid-co.vercel.app"};
+
+        org.junit.jupiter.api.Assertions.assertEquals(
+                java.util.List.of("https://bid-co.vercel.app"), CorsConfig.origenes(configurados, true));
+        org.junit.jupiter.api.Assertions.assertEquals(2, CorsConfig.origenes(configurados, false).size());
+    }
 }

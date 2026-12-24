@@ -34,11 +34,14 @@ public class LoginRateLimiter {
     /** Tope por cuenta sumando todas las direcciones: frena un ataque repartido entre muchas IP. */
     static final int MAX_POR_CUENTA = 50;
     static final Duration WINDOW = Duration.ofMinutes(15);
+    static final Duration MEMORIA_DE_DIRECCION = Duration.ofDays(30);
     private static final int MAX_TRACKED_KEYS = 10_000;
 
     private record Attempts(int failures, Instant windowStart) {}
 
     private final ConcurrentHashMap<String, Attempts> attempts = new ConcurrentHashMap<>();
+    /** Direcciones desde las que se ha entrado bien en cada cuenta, con la fecha de la última vez. */
+    private final ConcurrentHashMap<String, Instant> conocidas = new ConcurrentHashMap<>();
     private final Clock clock;
 
     public LoginRateLimiter(Clock clock) {
@@ -65,24 +68,57 @@ public class LoginRateLimiter {
                           Class<? extends RuntimeException> fallo, Supplier<T> operacion) {
         String porDireccion = key(ambito, identificador, direccion);
         String porCuenta = key(ambito, identificador, "*");
-        consumir(porDireccion, MAX_FAILURES);
+        String cuenta = identificador == null ? null : identificador.trim().toLowerCase(Locale.ROOT);
         try {
-            consumir(porCuenta, MAX_POR_CUENTA);
+            consumirIntento(porDireccion, porCuenta);
         } catch (TooManyRequestsException e) {
-            devolver(porDireccion);
+            RegistroSeguridad.sospechoso(ambito + "-bloqueado", cuenta, direccion);
             throw e;
         }
         try {
             T resultado = operacion.get();
             reset(porDireccion);
             devolver(porCuenta);
+            recordar(porDireccion);
+            RegistroSeguridad.normal(ambito + "-correcto", cuenta, direccion);
             return resultado;
         } catch (RuntimeException e) {
-            if (!fallo.isInstance(e)) {
+            if (fallo.isInstance(e)) {
+                RegistroSeguridad.sospechoso(ambito + "-fallido", cuenta, direccion);
+            } else {
                 devolver(porDireccion);
                 devolver(porCuenta);
             }
             throw e;
+        }
+    }
+
+    /**
+     * El tope de la cuenta no se aplica a una dirección desde la que ya se ha entrado bien hace poco: si no, bastaría con
+     * fallar a propósito desde varias para dejar fuera a su dueño.
+     */
+    private void consumirIntento(String porDireccion, String porCuenta) {
+        consumir(porDireccion, MAX_FAILURES);
+        try {
+            consumir(porCuenta, esConocida(porDireccion) ? Integer.MAX_VALUE : MAX_POR_CUENTA);
+        } catch (TooManyRequestsException e) {
+            devolver(porDireccion);
+            throw e;
+        }
+    }
+
+    private boolean esConocida(String porDireccion) {
+        Instant ultima = conocidas.get(porDireccion);
+        return ultima != null && clock.instant().isBefore(ultima.plus(MEMORIA_DE_DIRECCION));
+    }
+
+    private void recordar(String porDireccion) {
+        Instant now = clock.instant();
+        if (conocidas.size() >= MAX_TRACKED_KEYS) {
+            conocidas.values().removeIf(ultima -> now.isAfter(ultima.plus(MEMORIA_DE_DIRECCION)));
+        }
+        if (conocidas.size() < MAX_TRACKED_KEYS) {
+            conocidas.put(porDireccion, now);
         }
     }
 

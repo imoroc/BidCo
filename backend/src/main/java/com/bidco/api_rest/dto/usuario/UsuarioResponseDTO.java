@@ -16,6 +16,7 @@ public class UsuarioResponseDTO {
     private BigDecimal saldo; // Añadido por si lo necesitas mostrar
     private int puntos;       // Añadido por si lo necesitas mostrar
     private boolean correoVerificado;
+    private boolean demo;     // Cuenta de demostración: la web no deja editar sus datos
 
     // --- Constructor actualizado ---
     public UsuarioResponseDTO(Long usuarioID, String nombreUsuario, String correoElectronico,
@@ -33,6 +34,9 @@ public class UsuarioResponseDTO {
         this.saldo = saldo;
         this.puntos = puntos;
     }
+
+    public boolean isDemo() { return demo; }
+    public void setDemo(boolean demo) { this.demo = demo; }
 
     public Long getUsuarioID() { return usuarioID; }
     public void setUsuarioID(Long usuarioID) { this.usuarioID = usuarioID; }

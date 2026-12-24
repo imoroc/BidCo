@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, ViewChild, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, ViewChild } from '@angular/core';
 import { HeaderComponent } from '../../components/header/header.component';
 import { FooterComponent } from "../../components/footer/footer.component";
 import { FormsModule } from '@angular/forms';
@@ -7,11 +7,10 @@ import { Router } from '@angular/router';
 
 import { CreateSubastaService, SubastaCreateDTO } from '../../services/create-auction.service';
 import { AuthService } from '../../services/auth.service';
-import { estaVencida, hoyISO } from '../../utils/fechas';
-import { SesionStore } from '../../services/sesion.store';
-
-const TIPOS_IMAGEN_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp'];
-const TAMANO_MAXIMO_IMAGEN = 8 * 1024 * 1024;
+import { EnvioUnico } from '../../utils/envio';
+import { mensajeDeError } from '../../utils/errores-api';
+import { PLAZO_SUBASTA, enDiasISO, fueraDePlazo, hoyISO } from '../../utils/fechas';
+import { errorDeImagen } from '../../utils/imagen';
 
 @Component({
   selector: 'app-create-auction',
@@ -26,7 +25,6 @@ const TAMANO_MAXIMO_IMAGEN = 8 * 1024 * 1024;
   styleUrls: ['./create-auction.component.css']
 })
 export class CreateAuctionComponent {
-    private readonly sesion = inject(SesionStore);
     @ViewChild('resumenErrores') resumenErrores?: ElementRef<HTMLElement>;
 
     imagen: File | null = null;
@@ -43,31 +41,31 @@ export class CreateAuctionComponent {
     };
     errores: string[] = [];
     errorImagen = '';
-    enviando = false;
+    readonly envio = new EnvioUnico();
     horaFinal = '';
     fechaMinima = hoyISO();
+    fechaMaxima = enDiasISO(PLAZO_SUBASTA.maximoDias);
 
     constructor(private crearSubastaService: CreateSubastaService, private router: Router, private authService: AuthService) {}
 
-    onSubmit(form: any) {
-        if (this.enviando) {
+    onSubmit() {
+        if (this.envio.enCurso()) {
             return;
         }
 
-        this.errores = this.validar(form);
+        this.errores = this.validar();
         if (this.errores.length > 0) {
             this.mostrarErrores();
             return;
         }
 
-        const storedUser = this.sesion.perfilUsuario();
-        if (!storedUser) {
+        const user = this.authService.currentUser.value;
+        if (!user) {
             this.errores = ['Debes iniciar sesión para publicar una subasta.'];
             this.mostrarErrores();
             return;
         }
 
-        const user = JSON.parse(storedUser);
         this.subasta.creadorId = user.usuarioID;
 
         const formData = new FormData();
@@ -77,17 +75,14 @@ export class CreateAuctionComponent {
             formData.append('imagen', this.imagen);
         }
 
-        this.enviando = true;
-        this.crearSubastaService.crearSubasta(formData).subscribe({
+        this.envio.enviar(() => this.crearSubastaService.crearSubasta(formData), {
             next: () => {
-                this.authService.loadUserProfile(user.usuarioID).subscribe({
-                    next: (userActualizado) => this.authService.setUser(userActualizado)
-                });
+                // Publicar da puntos.
+                this.authService.refrescarPerfil();
                 this.router.navigate(['/']);
             },
             error: (err) => {
-                this.enviando = false;
-                this.errores = [this.mensajeDeError(err)];
+                this.errores = [this.motivoDelFallo(err)];
                 this.mostrarErrores();
             }
         });
@@ -103,13 +98,9 @@ export class CreateAuctionComponent {
 
         const archivo = input.files[0];
 
-        if (!TIPOS_IMAGEN_PERMITIDOS.includes(archivo.type)) {
-            this.rechazarImagen(input, 'La imagen debe ser JPG, PNG o WEBP.');
-            return;
-        }
-
-        if (archivo.size > TAMANO_MAXIMO_IMAGEN) {
-            this.rechazarImagen(input, 'La imagen no puede superar los 8 MB.');
+        const motivo = errorDeImagen(archivo);
+        if (motivo) {
+            this.rechazarImagen(input, motivo);
             return;
         }
 
@@ -122,7 +113,7 @@ export class CreateAuctionComponent {
         reader.readAsDataURL(archivo);
     }
 
-    private validar(form: any): string[] {
+    private validar(): string[] {
         const errores: string[] = [];
 
         if (!this.subasta.nombreArticulo?.trim()) {
@@ -139,10 +130,10 @@ export class CreateAuctionComponent {
         }
         if (!this.subasta.fechaFinal) {
             errores.push('Indica la fecha de finalización.');
-        } else if (estaVencida(this.cierreElegido())) {
-            errores.push('La fecha y la hora de finalización deben ser posteriores a este momento.');
-        } else if (!this.horaFinal && this.subasta.fechaFinal <= this.fechaMinima) {
-            errores.push('Sin hora de cierre, la fecha de finalización debe ser posterior a hoy.');
+        } else {
+            const motivo = fueraDePlazo(this.cierreElegido(), PLAZO_SUBASTA);
+            if (motivo === 'pronto') errores.push('La subasta debe cerrar dentro de al menos una hora.');
+            if (motivo === 'tarde') errores.push(`La subasta debe cerrar en los próximos ${PLAZO_SUBASTA.maximoDias} días.`);
         }
         if (this.imagenPreview === null) {
             errores.push(this.errorImagen || 'Añade una imagen del artículo.');
@@ -158,21 +149,10 @@ export class CreateAuctionComponent {
         this.errorImagen = mensaje;
     }
 
-    private mensajeDeError(err: any): string {
-        if (err?.status === 0) {
-            return 'No se ha podido conectar con el servidor. Inténtalo de nuevo en unos minutos.';
-        }
-        if (err?.status === 413) {
-            return 'La imagen es demasiado grande.';
-        }
-        if (err?.status === 403) {
-            return 'No tienes permiso para publicar subastas con esta cuenta.';
-        }
-        const detalle = typeof err?.error === 'string' ? err.error : err?.error?.message;
-        if (err?.status === 400 && detalle) {
-            return detalle;
-        }
-        return 'Ha ocurrido un error al publicar la subasta. Inténtalo de nuevo.';
+    private motivoDelFallo(err: any): string {
+        return mensajeDeError(err, err?.status === 413
+            ? 'La imagen es demasiado grande.'
+            : 'Ha ocurrido un error al publicar la subasta. Inténtalo de nuevo.');
     }
 
     private mostrarErrores(): void {

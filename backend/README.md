@@ -6,7 +6,7 @@ API REST de BidCo (Spring Boot) con persistencia en PostgreSQL e imágenes en Cl
 
 - Java 25 y Spring Boot 4.1.
 - Spring Data JPA con PostgreSQL.
-- JWT con JJWT 0.13 y contraseñas con BCrypt (`spring-security-crypto`).
+- JWT con Nimbus JOSE+JWT y contraseñas con BCrypt (`spring-security-crypto`).
 - MapStruct 1.6 para los DTO.
 - Cloudinary (SDK 1.39) para las imágenes.
 - springdoc-openapi 3.2 (Swagger, desactivado por defecto).
@@ -38,6 +38,7 @@ Opcionales (con su valor por defecto):
 | `CLOUDINARY_CLOUD_NAME` | `dwgi3kagx` | Nombre de la nube de Cloudinary (no es un secreto). |
 | `SWAGGER_ENABLED` | `false` | Activa `/swagger-ui.html`. |
 | `CLIENT_IP_HEADER` | vacío | Cabecera en la que el proxy pone la IP real del cliente. En Render se usa `CF-Connecting-IP` sin configurarla. |
+| `CUENTAS_DEMO` | `juanperez,anagarcia` | Cuentas con las que cualquiera puede probar la web. Sus datos no se pueden cambiar. Vacío las desactiva. |
 | `BREVO_API_KEY` | vacío | Clave de Brevo para enviar el correo de recuperación. |
 | `MAIL_FROM` | vacío | Remitente verificado en Brevo. |
 | `MAIL_FROM_NAME` | `BidCo` | Nombre del remitente. |

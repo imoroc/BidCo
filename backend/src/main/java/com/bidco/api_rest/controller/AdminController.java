@@ -43,6 +43,15 @@ public class AdminController {
         return ResponseEntity.ok().build();
     }
 
+    /**
+     * Responde 204 si la sesión vale; si no, el filtro ya ha devuelto 401. Tras entrar, sirve a la web para saber si el
+     * navegador ha aceptado la cookie: algunos bloquean las de otro dominio.
+     */
+    @GetMapping("/sesion")
+    public ResponseEntity<Void> sesion() {
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request) {
         cerrarSesion(request);

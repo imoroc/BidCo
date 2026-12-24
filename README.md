@@ -55,7 +55,9 @@ Usuario y experto se identifican con un token JWT y tienen su propio acceso (`/l
 
 ## Reglas de negocio
 
-**Alta y saldo.** Una cuenta nueva empieza con saldo 0 y 10 puntos; ambos valores los fija el servidor. El saldo se recarga con un máximo de 10 000 por operación.
+**Alta y saldo.** Una cuenta nueva empieza con saldo 0 y 10 puntos; ambos valores los fija el servidor. El saldo se recarga con un máximo de 10 000 por operación y 1 000 000 acumulado.
+
+**Alta de subastas.** Una subasta dura entre 1 hora y 90 días, y cada cuenta puede crear 10 al día. Crearla da 50 puntos, que se pierden al cancelarla; si ya se han gastado, no se puede cancelar.
 
 **Pujas en subastas.**
 
@@ -126,7 +128,7 @@ stateDiagram-v2
 | Frontend | Angular 22.2, TypeScript 6.0, CSS, Chart.js 4 |
 | Backend | Java 25, Spring Boot 4.1 |
 | Persistencia | PostgreSQL, Spring Data JPA |
-| Seguridad | JWT (JJWT 0.13), BCrypt, CORS |
+| Seguridad | JWT (Nimbus JOSE+JWT), BCrypt, CORS |
 | Mapeo | MapStruct 1.6 |
 | Imágenes | Cloudinary |
 | Correo | Brevo (API HTTPS) |

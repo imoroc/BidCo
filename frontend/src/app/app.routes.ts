@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-import { AdminGuard } from './services/admin.guard';
+import { adminGuard } from './services/admin.guard';
 import { userGuard } from './services/user.guard';
 
 // Todas las vistas se cargan bajo demanda para reducir el paquete inicial.
@@ -30,7 +30,7 @@ export const routes: Routes = [
     path: 'admin',
     title: 'Administración · BidCo',
     data: { noindex: true },
-    canActivate: [AdminGuard],
+    canActivate: [adminGuard],
     loadComponent: () => import('./views/admin/admin-dashboard/admin-dashboard.component').then(m => m.AdminDashboardComponent),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'sorteo' },

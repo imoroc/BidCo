@@ -3,6 +3,7 @@ package com.bidco.api_rest.repository;
 import com.bidco.api_rest.model.Sorteo;
 
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -21,7 +22,7 @@ public interface SorteoRepository extends JpaRepository<Sorteo, Long> {
     @Query("SELECT s FROM Sorteo s WHERE s.sorteoID = :id")
     Optional<Sorteo> findByIdForUpdate(@Param("id") Long id);
 
-    List<Sorteo> findAllByOrderByFechaInicioDesc();
+    List<Sorteo> findAllByOrderByFechaInicioDesc(Limit limite);
 
     /** Sorteos ya vencidos con participaciones y todavía sin ganador asignado. */
     @Query("SELECT s.sorteoID FROM Sorteo s WHERE s.fechaFin <= :ahora AND s.ganador IS NULL "
@@ -33,6 +34,9 @@ public interface SorteoRepository extends JpaRepository<Sorteo, Long> {
 
     @Query("SELECT s FROM Sorteo s WHERE s.puntosNecesarios >= :minPrice AND s.puntosNecesarios <= :maxPrice AND (:todasCategorias = TRUE OR LOWER(s.categoria) IN :categorias) ORDER BY CASE WHEN :dateOrder = 'asc' THEN s.fechaFin END ASC, CASE WHEN :dateOrder = 'desc' THEN s.fechaFin END DESC, s.fechaInicio DESC, s.sorteoID DESC")
     List<Sorteo> findByFiltro(int minPrice, int maxPrice, String[] categorias, boolean todasCategorias, String dateOrder, Pageable pageable);
+
+    @Query("SELECT s.sorteoID FROM Sorteo s WHERE s.ganador = :usuarioID ORDER BY s.sorteoID")
+    List<Long> findIdsGanadosPor(@Param("usuarioID") Long usuarioID);
 
     // Sorteos sin cerrar en los que el usuario ha participado.
     @Query("SELECT COUNT(DISTINCT s) FROM Sorteo s JOIN s.pujasSorteos p WHERE p.pujador.usuarioID = :usuarioID "
