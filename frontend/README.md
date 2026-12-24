@@ -72,4 +72,4 @@ Las pruebas de `e2e/` usan Playwright y sirven `dist/frontend/browser` con un se
 
 ## Despliegue
 
-El frontend se despliega en Vercel. `vercel.json` reescribe las rutas de la aplicación a `index.html` para que funcione el enrutado de Angular; las que llevan extensión o empiezan por punto responden 404 si no existen. Por eso `framework` es `null`: el ajuste predefinido de Angular en Vercel devuelve la portada para cualquier ruta.
+El frontend se despliega en Vercel. `vercel.json` reescribe las rutas de la aplicación a `index.html` para que funcione el enrutado de Angular; las que llevan extensión o empiezan por punto responden 404 si no existen. Para eso `framework` es `vite` aunque la aplicación sea de Angular: con el ajuste de Angular, o con `null` (lo detecta por las dependencias), Vercel devuelve la portada para cualquier ruta. Solo afecta a las rutas; la compilación la fijan `buildCommand` y `outputDirectory`.
