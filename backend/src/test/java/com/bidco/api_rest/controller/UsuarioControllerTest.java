@@ -97,6 +97,15 @@ class UsuarioControllerTest {
     }
 
     @Test
+    void laDemostracionDevuelveUnTokenSinPedirCredenciales() throws Exception {
+        when(usuarioService.loginDemo()).thenReturn("token-de-prueba");
+
+        mvc.perform(post("/api/usuarios/demo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").value("token-de-prueba"));
+    }
+
+    @Test
     void loginConCredencialesIncorrectasDevuelve401() throws Exception {
         when(usuarioService.login(any())).thenThrow(new AuthenticationFailedException("Credenciales incorrectas"));
 

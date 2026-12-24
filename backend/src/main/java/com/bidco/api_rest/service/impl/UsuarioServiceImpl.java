@@ -1,5 +1,6 @@
 package com.bidco.api_rest.service.impl;
 
+import com.bidco.api_rest.config.CuentasDemo;
 import com.bidco.api_rest.config.JwtUtil;
 import com.bidco.api_rest.config.RequestRateLimiter;
 import com.bidco.api_rest.exception.TooManyRequestsException;
@@ -53,6 +54,7 @@ public class UsuarioServiceImpl implements UsuarioService {
     private final Clock clock;
     private final VerificacionCorreoService verificacionCorreoService;
     private final RequestRateLimiter limitador;
+    private final CuentasDemo cuentasDemo;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     /** Hash de un valor aleatorio, para gastar el mismo tiempo cuando la cuenta no existe. */
     private final String hashDeRelleno = passwordEncoder.encode(UUID.randomUUID().toString());
@@ -68,7 +70,8 @@ public class UsuarioServiceImpl implements UsuarioService {
             TokenRecuperacionRepository tokenRecuperacionRepository,
             Clock clock,
             VerificacionCorreoService verificacionCorreoService,
-            RequestRateLimiter limitador) {
+            RequestRateLimiter limitador,
+            CuentasDemo cuentasDemo) {
         this.usuarioRepository = usuarioRepository;
         this.usuarioMapper = usuarioMapper;
         this.pujaRepository = pujaRepository;
@@ -80,6 +83,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         this.clock = clock;
         this.verificacionCorreoService = verificacionCorreoService;
         this.limitador = limitador;
+        this.cuentasDemo = cuentasDemo;
     }
 
     @Override
@@ -102,7 +106,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         if (verificable) {
             verificacionCorreoService.enviar(guardado);
         }
-        return usuarioMapper.usuarioToUsuarioResponseDTO(guardado);
+        return respuesta(guardado);
     }
 
     @Override
@@ -110,6 +114,8 @@ public class UsuarioServiceImpl implements UsuarioService {
     public UsuarioResponseDTO actualizarUsuario(Long id, UsuarioUpdateDTO dto) {
         Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
+
+        cuentasDemo.impedirCambios(usuario);
 
         if (!dto.getNombreUsuario().equals(usuario.getNombreUsuario())) {
             if (!dto.getNombreUsuario().matches(NombresDeUsuario.FORMATO)) {
@@ -152,11 +158,17 @@ public class UsuarioServiceImpl implements UsuarioService {
             verificacionCorreoService.enviar(guardado);
             verificacionCorreoService.avisarDelCambio(correoAnterior);
         }
-        return usuarioMapper.usuarioToUsuarioResponseDTO(guardado);
+        return respuesta(guardado);
+    }
+
+    private UsuarioResponseDTO respuesta(Usuario usuario) {
+        UsuarioResponseDTO dto = usuarioMapper.usuarioToUsuarioResponseDTO(usuario);
+        dto.setDemo(cuentasDemo.incluye(usuario));
+        return dto;
     }
 
     private void comprobarNombreLibre(String nombre, long propia) {
-        if (usuarioRepository.nombreOcupado(nombre, propia)) {
+        if (cuentasDemo.esReservado(nombre) || usuarioRepository.nombreOcupado(nombre, propia)) {
             throw new IllegalStateException("El nombre de usuario ya está en uso");
         }
     }
@@ -171,14 +183,14 @@ public class UsuarioServiceImpl implements UsuarioService {
     public UsuarioResponseDTO buscarUsuarioPorId(Long id) {
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario con ID " + id + " no encontrado"));
-        return usuarioMapper.usuarioToUsuarioResponseDTO(usuario);
+        return respuesta(usuario);
     }
 
     @Override
     public UsuarioResponseDTO buscarUsuarioPorNombreUsuario(String nombreUsuario) {
         Usuario usuario = usuarioRepository.findByNombreUsuario(nombreUsuario)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
-        return usuarioMapper.usuarioToUsuarioResponseDTO(usuario);
+        return respuesta(usuario);
     }
 
     @Override
@@ -215,7 +227,20 @@ public class UsuarioServiceImpl implements UsuarioService {
         if (usuarioOpt.isEmpty() || !coincide) {
             throw new AuthenticationFailedException("Credenciales incorrectas");
         }
-        Usuario usuario = usuarioOpt.get();
+        return emitirToken(usuarioOpt.get());
+    }
+
+    @Override
+    public String loginDemo() {
+        return cuentasDemo.nombres().stream()
+                .map(usuarioRepository::findByNombreUsuario)
+                .flatMap(Optional::stream)
+                .findFirst()
+                .map(this::emitirToken)
+                .orElseThrow(() -> new EntityNotFoundException("No hay ninguna cuenta de demostración disponible"));
+    }
+
+    private String emitirToken(Usuario usuario) {
         return jwtUtil.generateToken(usuario.getUsuarioID().toString(), "USER", usuario.getTokenVersion());
     }
 
@@ -225,6 +250,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
 
+        cuentasDemo.impedirCambios(usuario);
         if (currentPassword == null || !passwordEncoder.matches(currentPassword, usuario.getContrasena())) {
             throw new ContrasenaActualIncorrectaException("Contraseña actual incorrecta");
         }
@@ -238,7 +264,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         usuarioRepository.save(usuario);
         // Un enlace de recuperación pedido antes ya no debe servir para volver a cambiarla.
         tokenRecuperacionRepository.eliminarPorUsuario(id);
-        return jwtUtil.generateToken(usuario.getUsuarioID().toString(), "USER", usuario.getTokenVersion());
+        return emitirToken(usuario);
     }
 
     @Override
@@ -257,10 +283,11 @@ public class UsuarioServiceImpl implements UsuarioService {
     public UsuarioResponseDTO actualizarPrivacidad(Long id, PrivacidadDTO dto) {
         Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
+        cuentasDemo.impedirCambios(usuario);
         usuario.setPrivacidadAnonimoPujas(dto.getPrivacidadAnonimoPujas());
         usuario.setPrivacidadEstadisticas(dto.getPrivacidadEstadisticas());
         usuario.setPrivacidadPerfilVisible(dto.getPrivacidadPerfilVisible());
-        return usuarioMapper.usuarioToUsuarioResponseDTO(usuarioRepository.save(usuario));
+        return respuesta(usuarioRepository.save(usuario));
     }
 
     @Override
@@ -304,6 +331,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
 
+        cuentasDemo.impedirCambios(usuario);
         if (contrasena == null || !passwordEncoder.matches(contrasena, usuario.getContrasena())) {
             throw new ContrasenaActualIncorrectaException("Contraseña incorrecta");
         }

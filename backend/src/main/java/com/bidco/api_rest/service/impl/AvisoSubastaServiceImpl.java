@@ -1,5 +1,6 @@
 package com.bidco.api_rest.service.impl;
 
+import com.bidco.api_rest.config.CuentasDemo;
 import com.bidco.api_rest.config.RequestRateLimiter;
 import com.bidco.api_rest.model.Subasta;
 import com.bidco.api_rest.model.Usuario;
@@ -24,14 +25,17 @@ public class AvisoSubastaServiceImpl implements AvisoSubastaService {
 
     private final EnvioCorreo correo;
     private final RequestRateLimiter limitador;
+    private final CuentasDemo cuentasDemo;
     private final String urlFrontend;
 
     public AvisoSubastaServiceImpl(
             EnvioCorreo correo,
             RequestRateLimiter limitador,
+            CuentasDemo cuentasDemo,
             @Value("${app.frontend-url:https://bid-co.vercel.app}") String urlFrontend) {
         this.correo = correo;
         this.limitador = limitador;
+        this.cuentasDemo = cuentasDemo;
         this.urlFrontend = urlFrontend.endsWith("/") ? urlFrontend.substring(0, urlFrontend.length() - 1) : urlFrontend;
     }
 
@@ -90,6 +94,7 @@ public class AvisoSubastaServiceImpl implements AvisoSubastaService {
 
     private boolean puedeRecibirAvisos(Usuario usuario) {
         return usuario != null
+                && !cuentasDemo.incluye(usuario)
                 && usuario.isCorreoVerificado()
                 && usuario.getCorreoElectronico() != null
                 && !usuario.getCorreoElectronico().endsWith(DOMINIO_ANONIMO)

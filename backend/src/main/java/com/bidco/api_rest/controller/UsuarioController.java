@@ -60,6 +60,12 @@ public class UsuarioController {
         return response;
     }
 
+    /** Entra en una cuenta de demostración sin que la web tenga que llevar escrita su contraseña. */
+    @PostMapping("/demo")
+    public Map<String, String> loginDemo() {
+        return Map.of("token", usuarioService.loginDemo());
+    }
+
     @GetMapping("/{id}/publico")
     public PerfilPublicoDTO obtenerPerfilPublico(@PathVariable Long id) {
         return usuarioService.obtenerPerfilPublico(id);

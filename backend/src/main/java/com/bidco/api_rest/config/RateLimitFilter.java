@@ -39,7 +39,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     static final List<Regla> REGLAS = List.of(
             // LoginRateLimiter cuenta por cuenta; esta regla frena a quien prueba una contraseña en muchas.
-            new Regla("acceso", "POST", Pattern.compile("^/api/(usuarios|trabajadores|admin)/login$"), 30, CUARTO_DE_HORA),
+            new Regla("acceso", "POST", Pattern.compile("^/api/((usuarios|trabajadores|admin)/login|usuarios/demo)$"), 30, CUARTO_DE_HORA),
             new Regla("perfil", "PUT", Pattern.compile("^/api/usuarios/\\d+$"), 20, HORA),
             new Regla("registro", "POST", Pattern.compile("^/api/usuarios$"), 5, HORA),
             // Estas tres envían correos: el tope diario evita que una sola conexión gaste el cupo del proveedor.

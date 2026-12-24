@@ -1,5 +1,6 @@
 package com.bidco.api_rest.service.impl;
 
+import com.bidco.api_rest.config.CuentasDemo;
 import com.bidco.api_rest.config.RequestRateLimiter;
 import com.bidco.api_rest.exception.ServicioNoDisponibleException;
 import com.bidco.api_rest.model.TokenRecuperacion;
@@ -38,6 +39,7 @@ public class RecuperacionContrasenaServiceImpl implements RecuperacionContrasena
     private final EmailService emailService;
     private final EnvioCorreo envio;
     private final RequestRateLimiter limitador;
+    private final CuentasDemo cuentasDemo;
     private final Clock clock;
     private final String urlFrontend;
 
@@ -47,6 +49,7 @@ public class RecuperacionContrasenaServiceImpl implements RecuperacionContrasena
             EmailService emailService,
             EnvioCorreo envio,
             RequestRateLimiter limitador,
+            CuentasDemo cuentasDemo,
             Clock clock,
             @Value("${app.frontend-url:https://bid-co.vercel.app}") String urlFrontend) {
         this.usuarioRepository = usuarioRepository;
@@ -54,6 +57,7 @@ public class RecuperacionContrasenaServiceImpl implements RecuperacionContrasena
         this.emailService = emailService;
         this.envio = envio;
         this.limitador = limitador;
+        this.cuentasDemo = cuentasDemo;
         this.clock = clock;
         this.urlFrontend = urlFrontend.endsWith("/") ? urlFrontend.substring(0, urlFrontend.length() - 1) : urlFrontend;
     }
@@ -76,7 +80,7 @@ public class RecuperacionContrasenaServiceImpl implements RecuperacionContrasena
 
     private void enviarEnlace(String destino) {
         tokenRepository.eliminarCaducados(clock.instant());
-        usuarioRepository.findByCorreoElectronico(destino).ifPresent(usuario -> {
+        usuarioRepository.findByCorreoElectronico(destino).filter(cuenta -> !cuentasDemo.incluye(cuenta)).ifPresent(usuario -> {
             String token = generarToken();
             tokenRepository.save(new TokenRecuperacion(
                     usuario.getUsuarioID(), hashDeToken(token), clock.instant().plus(VALIDEZ)));
@@ -101,6 +105,7 @@ public class RecuperacionContrasenaServiceImpl implements RecuperacionContrasena
 
         Usuario usuario = usuarioRepository.findByIdForUpdate(registro.getUsuarioId())
                 .orElseThrow(() -> new IllegalArgumentException(ENLACE_INVALIDO));
+        cuentasDemo.impedirCambios(usuario);
         // Se consume con la cuenta ya bloqueada: de dos usos simultáneos del mismo enlace solo vale uno.
         if (tokenRepository.consumir(registro.getTokenHash()) == 0) {
             throw new IllegalArgumentException(ENLACE_INVALIDO);

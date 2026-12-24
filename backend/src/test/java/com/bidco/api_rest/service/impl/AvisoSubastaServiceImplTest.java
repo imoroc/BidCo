@@ -1,5 +1,6 @@
 package com.bidco.api_rest.service.impl;
 
+import com.bidco.api_rest.config.CuentasDemo;
 import com.bidco.api_rest.config.RelojManual;
 import com.bidco.api_rest.config.RequestRateLimiter;
 import com.bidco.api_rest.model.Subasta;
@@ -38,7 +39,8 @@ class AvisoSubastaServiceImplTest {
         when(emailService.estaDisponible()).thenReturn(true);
         reloj = new RelojManual();
         RequestRateLimiter limitador = new RequestRateLimiter(reloj);
-        avisos = new AvisoSubastaServiceImpl(new EnvioCorreo(emailService, limitador), limitador, "https://ejemplo.test/");
+        avisos = new AvisoSubastaServiceImpl(new EnvioCorreo(emailService, limitador), limitador,
+                new CuentasDemo(java.util.List.of("demo")), "https://ejemplo.test/");
 
         subasta = new Subasta();
         subasta.setSubastaID(42L);
@@ -101,6 +103,15 @@ class AvisoSubastaServiceImplTest {
         usuario.setCorreoElectronico("eliminado-1@anonimo.invalid");
 
         avisos.pujaSuperada(usuario, subasta, BigDecimal.TEN);
+
+        verify(emailService, after(300).never()).enviar(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void unaCuentaDeDemostracionNoRecibeAvisos() {
+        usuario.setNombreUsuario("demo");
+
+        avisos.subastaGanada(usuario, subasta, BigDecimal.TEN);
 
         verify(emailService, after(300).never()).enviar(anyString(), anyString(), anyString());
     }

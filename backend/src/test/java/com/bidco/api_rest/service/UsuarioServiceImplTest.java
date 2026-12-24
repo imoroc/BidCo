@@ -1,12 +1,15 @@
 package com.bidco.api_rest.service;
 
+import com.bidco.api_rest.config.CuentasDemo;
 import com.bidco.api_rest.config.JwtUtil;
 import com.bidco.api_rest.config.RelojManual;
 import com.bidco.api_rest.config.RequestRateLimiter;
 import com.bidco.api_rest.dto.usuario.PerfilPublicoDTO;
+import com.bidco.api_rest.dto.usuario.PrivacidadDTO;
 import com.bidco.api_rest.dto.usuario.ExportacionDatosDTO;
 import com.bidco.api_rest.dto.usuario.UsuarioCreateDTO;
 import com.bidco.api_rest.exception.ContrasenaActualIncorrectaException;
+import com.bidco.api_rest.exception.ForbiddenException;
 import com.bidco.api_rest.exception.TooManyRequestsException;
 import com.bidco.api_rest.mapper.UsuarioMapper;
 import com.bidco.api_rest.model.Puja;
@@ -25,6 +28,7 @@ import com.bidco.api_rest.dto.usuario.UsuarioUpdateDTO;
 import com.bidco.api_rest.service.impl.UsuarioServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.math.BigDecimal;
@@ -60,9 +64,10 @@ class UsuarioServiceImplTest {
         subastaRepository = mock(SubastaRepository.class);
         sorteoRepository = mock(SorteoRepository.class);
         tokenRecuperacionRepository = mock(TokenRecuperacionRepository.class);
-        usuarioMapper = mock(UsuarioMapper.class);
+        usuarioMapper = spy(Mappers.getMapper(UsuarioMapper.class));
         verificacionCorreoService = mock(VerificacionCorreoService.class);
         jwtUtil = mock(JwtUtil.class);
+        when(usuarioRepository.save(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
         service = new UsuarioServiceImpl(
                 usuarioRepository,
                 usuarioMapper,
@@ -74,7 +79,8 @@ class UsuarioServiceImplTest {
                 tokenRecuperacionRepository,
                 Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC),
                 verificacionCorreoService,
-                new RequestRateLimiter(new RelojManual()));
+                new RequestRateLimiter(new RelojManual()),
+                new CuentasDemo(List.of("demo", " otra ")));
     }
 
     private UsuarioCreateDTO nuevoUsuario() {
@@ -257,7 +263,6 @@ class UsuarioServiceImplTest {
     void registrarConCorreoDisponibleCreaLaCuentaSinVerificarYEnviaElEnlace() {
         Usuario nuevo = new Usuario();
         when(usuarioMapper.usuarioCreateDTOToUsuario(any())).thenReturn(nuevo);
-        when(usuarioRepository.save(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
         when(verificacionCorreoService.disponible()).thenReturn(true);
 
         service.registrarUsuario(nuevoUsuario());
@@ -270,7 +275,6 @@ class UsuarioServiceImplTest {
     void registrarSinCorreoDisponibleCreaLaCuentaYaVerificada() {
         Usuario nuevo = new Usuario();
         when(usuarioMapper.usuarioCreateDTOToUsuario(any())).thenReturn(nuevo);
-        when(usuarioRepository.save(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
         when(verificacionCorreoService.disponible()).thenReturn(false);
 
         service.registrarUsuario(nuevoUsuario());
@@ -295,7 +299,6 @@ class UsuarioServiceImplTest {
     void cambiarDeCorreoExigeVerificarElNuevo() {
         Usuario usuario = usuarioConClave("k".repeat(12));
         when(usuarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(usuario));
-        when(usuarioRepository.save(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
         when(verificacionCorreoService.disponible()).thenReturn(true);
 
         UsuarioUpdateDTO datos = actualizacionConCorreo("otra@example.com");
@@ -314,7 +317,6 @@ class UsuarioServiceImplTest {
     void conservarElMismoCorreoNoPideVerificarDeNuevo() {
         Usuario usuario = usuarioConClave("k".repeat(12));
         when(usuarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(usuario));
-        when(usuarioRepository.save(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
         when(verificacionCorreoService.disponible()).thenReturn(true);
 
         service.actualizarUsuario(7L, actualizacionConCorreo("ANA@example.com"));
@@ -457,5 +459,61 @@ class UsuarioServiceImplTest {
 
         assertEquals(anterior, usuario.getCorreoElectronico());
         verify(usuarioRepository, never()).save(any());
+    }
+
+    private Usuario cuentaDemo(String clave) {
+        Usuario usuario = usuarioConClave(clave);
+        usuario.setNombreUsuario("demo");
+        when(usuarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(usuario));
+        return usuario;
+    }
+
+    @Test
+    void nadiePuedeDejarSinAccesoUnaCuentaDeDemostracion() {
+        String clave = "k".repeat(12);
+        cuentaDemo(clave);
+        UsuarioUpdateDTO datos = actualizacionConCorreo("intruso@example.com");
+        datos.setContrasenaActual(clave);
+        PrivacidadDTO privacidad = new PrivacidadDTO();
+
+        assertThrows(ForbiddenException.class, () -> service.updatePassword(7L, clave, "n".repeat(12)));
+        assertThrows(ForbiddenException.class, () -> service.actualizarUsuario(7L, datos));
+        assertThrows(ForbiddenException.class, () -> service.actualizarPrivacidad(7L, privacidad));
+        assertThrows(ForbiddenException.class, () -> service.eliminarCuenta(7L, clave));
+
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void laDemostracionEntraEnLaPrimeraCuentaQueExista() {
+        when(usuarioRepository.findByNombreUsuario("demo")).thenReturn(Optional.empty());
+        when(usuarioRepository.findByNombreUsuario("otra")).thenReturn(Optional.of(usuarioConClave("k".repeat(12))));
+        when(jwtUtil.generateToken("7", "USER", 0)).thenReturn("token-demo");
+
+        assertEquals("token-demo", service.loginDemo());
+    }
+
+    @Test
+    void sinCuentasDeDemostracionDevuelveNoEncontrado() {
+        assertThrows(jakarta.persistence.EntityNotFoundException.class, () -> service.loginDemo());
+    }
+
+    @Test
+    void nadiePuedeRegistrarseConElNombreDeUnaCuentaDeDemostracion() {
+        UsuarioCreateDTO dto = nuevoUsuario();
+        dto.setNombreUsuario("Demo");
+
+        assertThrows(IllegalStateException.class, () -> service.registrarUsuario(dto));
+        verify(usuarioRepository, never()).save(any());
+    }
+
+    @Test
+    void elPerfilIndicaSiLaCuentaEsDeDemostracion() {
+        Usuario demo = cuentaDemo("k".repeat(12));
+        when(usuarioRepository.findById(7L)).thenReturn(Optional.of(demo));
+        assertTrue(service.buscarUsuarioPorId(7L).isDemo());
+
+        when(usuarioRepository.findById(8L)).thenReturn(Optional.of(usuarioConClave("k".repeat(12))));
+        assertFalse(service.buscarUsuarioPorId(8L).isDemo());
     }
 }

@@ -26,6 +26,8 @@ public interface UsuarioService {
     StatsDTO getStats(Long usuarioId);
     BigDecimal recargarSaldo(Long usuarioId, BigDecimal cantidad);
     String login(LoginDTO loginDTO);
+    /** Token de la primera cuenta de demostración que exista. */
+    String loginDemo();
     void eliminarCuenta(Long id, String contrasena);
     ExportacionDatosDTO exportarDatos(Long id);
 }

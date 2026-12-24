@@ -39,6 +39,7 @@ public class JwtFilter extends OncePerRequestFilter {
     private static final List<String> PUBLIC_ROUTES = List.of(
             "POST:/api/usuarios",
             "POST:/api/usuarios/login",
+            "POST:/api/usuarios/demo",
             "POST:/api/usuarios/recuperar-contrasena",
             "POST:/api/usuarios/restablecer-contrasena",
             "POST:/api/usuarios/verificar-correo",

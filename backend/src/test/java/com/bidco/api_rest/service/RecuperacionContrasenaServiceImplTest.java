@@ -1,5 +1,6 @@
 package com.bidco.api_rest.service;
 
+import com.bidco.api_rest.config.CuentasDemo;
 import com.bidco.api_rest.config.RelojManual;
 import com.bidco.api_rest.config.RequestRateLimiter;
 import com.bidco.api_rest.exception.ServicioNoDisponibleException;
@@ -19,6 +20,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 
 import static com.bidco.api_rest.service.impl.RecuperacionContrasenaServiceImpl.hashDeToken;
@@ -50,6 +52,7 @@ class RecuperacionContrasenaServiceImplTest {
                 emailService,
                 new EnvioCorreo(emailService, limitador),
                 limitador,
+                new CuentasDemo(List.of("demo")),
                 Clock.fixed(AHORA, ZoneId.of("Europe/Madrid")),
                 "https://bid-co.vercel.app/");
     }
@@ -132,6 +135,19 @@ class RecuperacionContrasenaServiceImplTest {
         }
 
         verify(emailService, after(500).times(3)).enviar(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void unaCuentaDeDemostracionNoRecibeEnlaces() {
+        Usuario demo = usuario();
+        demo.setNombreUsuario("demo");
+        when(emailService.estaDisponible()).thenReturn(true);
+        when(usuarioRepository.findByCorreoElectronico("ana@example.com")).thenReturn(Optional.of(demo));
+
+        service.solicitar("ana@example.com");
+
+        verify(usuarioRepository, timeout(2000)).findByCorreoElectronico("ana@example.com");
+        verify(tokenRepository, after(200).never()).save(any());
     }
 
     @Test

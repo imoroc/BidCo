@@ -9,6 +9,7 @@ import org.mapstruct.Mapping;
 @Mapper(componentModel = "spring")
 public interface UsuarioMapper {
 
+    @Mapping(target = "demo", ignore = true)
     UsuarioResponseDTO usuarioToUsuarioResponseDTO(Usuario usuario);
 
     @Mapping(target = "contrasena", source = "contraseña")
