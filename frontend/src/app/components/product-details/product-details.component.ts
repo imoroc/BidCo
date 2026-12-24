@@ -96,7 +96,7 @@ export class ProductDetailsComponent implements OnInit {
     private publicarDatosSeo(product: SubastaResponseDto): void {
         const cierre = cierreMs(product.fechaFinal);
         const imagen = urlAbsoluta(this.imagenFicha(product.imagen));
-        const precio = product.subastaNormal === false || !(product.precioFinal > 0)
+        const precio = product.subastaNormal === false || (product.precioFinal ?? 0) <= 0
             ? product.precioInicial
             : product.precioFinal;
         this.seo.fijarProducto({

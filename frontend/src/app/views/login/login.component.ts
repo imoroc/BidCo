@@ -60,6 +60,6 @@ export class LoginComponent {
   /** Ruta a la que volver tras iniciar sesión; solo rutas internas, nunca URLs externas. */
   private destinoTrasLogin(): string {
     const destino = this.route.snapshot.queryParamMap.get('returnUrl');
-    return destino && destino.startsWith('/') && !destino.startsWith('//') ? destino : '/auction';
+    return destino?.startsWith('/') && !destino.startsWith('//') ? destino : '/auction';
   }
 }

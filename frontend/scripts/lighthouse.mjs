@@ -31,7 +31,8 @@ try {
     writeFileSync(`${SALIDA}/${ruta.slice(1)}.json`, JSON.stringify(lhr));
 
     const puntos = Object.entries(lhr.categories).map(([id, c]) => [id, Math.round((c.score ?? 0) * 100)]);
-    console.log(`::notice title=Lighthouse ${ruta}::${puntos.map(([id, p]) => `${NOMBRES[id] ?? id} ${p}`).join(', ')}`);
+    const resumen = puntos.map(([id, p]) => `${NOMBRES[id] ?? id} ${p}`).join(', ');
+    console.log(`::notice title=Lighthouse ${ruta}::${resumen}`);
 
     for (const [id, minimo] of Object.entries(UMBRALES)) {
       const obtenido = puntos.find(([categoria]) => categoria === id)?.[1] ?? 0;

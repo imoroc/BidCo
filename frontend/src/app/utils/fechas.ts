@@ -29,7 +29,7 @@ const MAX_IDA_Y_VUELTA_MS = 5000;
  * Devuelve false (sin cambiar nada) si la cabecera no es válida o la respuesta tardó demasiado.
  */
 export function sincronizarReloj(cabeceraDate: string | null, enviadoMs: number, recibidoMs: number): boolean {
-    const servidorMs = cabeceraDate ? Date.parse(cabeceraDate) : NaN;
+    const servidorMs = cabeceraDate ? Date.parse(cabeceraDate) : Number.NaN;
     if (Number.isNaN(servidorMs) || recibidoMs < enviadoMs || recibidoMs - enviadoMs > MAX_IDA_Y_VUELTA_MS) {
         return false;
     }
@@ -112,7 +112,7 @@ function instanteCierreMs(fechaFinal: string): number {
         const [, year, month, day, hour, minute] = local.map(Number);
         return instanteEnZona(year, month, day, hour, minute, Number(local[6] ?? 0));
     }
-    return fechaFinal.includes('T') ? Date.parse(fechaFinal) : NaN;
+    return fechaFinal.includes('T') ? Date.parse(fechaFinal) : Number.NaN;
 }
 
 /**
