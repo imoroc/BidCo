@@ -1,6 +1,7 @@
 package com.bidco.api_rest.dto;
 
 import com.bidco.api_rest.dto.admin.AdminLoginDTO;
+import com.bidco.api_rest.dto.subasta.SubastaCreateDTO;
 import com.bidco.api_rest.dto.usuario.CambiarContrasenaDTO;
 import com.bidco.api_rest.dto.usuario.PrivacidadDTO;
 import com.bidco.api_rest.dto.usuario.RecargaSaldoDTO;
@@ -74,5 +75,33 @@ class ValidacionDTOTest {
 
         dto.setPassword(texto(7));
         assertEquals(0, errores(dto));
+    }
+
+    private static SubastaCreateDTO subastaValida() {
+        SubastaCreateDTO dto = new SubastaCreateDTO();
+        dto.setNombreArticulo("Reloj");
+        dto.setDescripcion("Funciona");
+        dto.setCategoria("moda");
+        dto.setPrecioInicial(BigDecimal.ZERO);
+        dto.setFechaFinal("2030-01-01");
+        return dto;
+    }
+
+    @Test
+    void laSubastaExigeTodosSusDatos() {
+        assertEquals(5, errores(new SubastaCreateDTO()));
+        assertEquals(0, errores(subastaValida()));
+    }
+
+    @Test
+    void laSubastaRechazaPreciosNegativosOFueraDeRangoYTextosEnBlanco() {
+        for (String invalido : new String[]{"-1", "123456789", "1.234"}) {
+            SubastaCreateDTO dto = subastaValida();
+            dto.setPrecioInicial(new BigDecimal(invalido));
+            assertEquals(1, errores(dto), invalido);
+        }
+        SubastaCreateDTO sinNombre = subastaValida();
+        sinNombre.setNombreArticulo("   ");
+        assertEquals(1, errores(sinNombre));
     }
 }

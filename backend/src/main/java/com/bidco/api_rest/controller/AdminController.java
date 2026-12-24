@@ -57,7 +57,7 @@ public class AdminController {
 
     @PostMapping("/sorteos")
     public ResponseEntity<Void> addSorteo(
-        @RequestPart("sorteo") SorteoCreateDTO sorteoCreateDTO,
+        @Valid @RequestPart("sorteo") SorteoCreateDTO sorteoCreateDTO,
         @RequestPart(value = "imagen", required = false) MultipartFile imagen,
         HttpSession session
     ) {

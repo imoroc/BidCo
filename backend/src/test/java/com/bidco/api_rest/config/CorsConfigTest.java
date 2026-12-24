@@ -101,4 +101,17 @@ class CorsConfigTest {
         assertEquals(401, response.getStatus());
         assertEquals(ORIGEN, response.getHeader("Access-Control-Allow-Origin"));
     }
+
+    @Test
+    void sinPatronesRechazaCualquierOtroDominioDeVercel() throws Exception {
+        CorsConfig config = new CorsConfig();
+        ReflectionTestUtils.setField(config, "allowedOrigins", new String[]{ORIGEN});
+        ReflectionTestUtils.setField(config, "allowedOriginPatterns", new String[]{});
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        config.corsFilterRegistration().getFilter()
+                .doFilter(peticion("GET", ORIGEN_PREVIEW), response, new MockFilterChain());
+
+        assertEquals(403, response.getStatus());
+    }
 }

@@ -17,11 +17,13 @@ import com.bidco.api_rest.service.contract.CloudinaryService;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -56,7 +58,7 @@ class SubastaServiceImplModificacionTest {
         Clock reloj = Clock.fixed(Instant.parse("2026-11-10T10:00:00Z"), ZoneId.of("Europe/Madrid"));
         servicio = new SubastaServiceImpl(subastaRepository, mock(SubastaMapper.class), mock(UsuarioMapper.class),
                 usuarioRepository, pujaRepository, mock(PujaMapper.class), mock(CloudinaryService.class),
-                avisos, comentarioRepository, reloj);
+                avisos, comentarioRepository, reloj, mock(PlatformTransactionManager.class));
 
         creador = new Usuario();
         creador.setUsuarioID(CREADOR);
@@ -146,7 +148,8 @@ class SubastaServiceImplModificacionTest {
         Puja puja = new Puja();
         puja.setPujador(pujador);
         puja.setImporte(new BigDecimal(importe));
-        when(pujaRepository.findTopBySubastaIdOrderByImporteDesc(ID)).thenReturn(puja);
+        puja.setImporteRetenido(new BigDecimal(importe));
+        when(pujaRepository.findConSaldoRetenido(ID)).thenReturn(List.of(puja));
         when(usuarioRepository.findByIdForUpdate(id)).thenReturn(Optional.of(pujador));
         return pujador;
     }

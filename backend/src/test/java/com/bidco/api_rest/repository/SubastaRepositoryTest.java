@@ -191,4 +191,39 @@ class SubastaRepositoryTest {
         assertTrue(subastas.findById(retirada.getSubastaID()).isEmpty());
         assertTrue(subastas.findById(otra.getSubastaID()).isPresent());
     }
+
+    private void pujar(Subasta subasta, String importe) {
+        Puja puja = new Puja();
+        puja.setSubasta(subasta);
+        puja.setPujador(creador);
+        puja.setFecha(HOY);
+        puja.setImporte(new BigDecimal(importe));
+        pujas.save(puja);
+    }
+
+    @Test
+    void variasPujasEnLaMismaSubastaNoLaRepitenEnMisPujas() {
+        Subasta subasta = subasta("reloj", true, "moda", "10", HOY.plusDays(5));
+        pujar(subasta, "20");
+        pujar(subasta, "30");
+
+        assertEquals(List.of("reloj"), nombres(subastas.findByFiltroMisPujas(
+                creador.getUsuarioID().intValue(), 0, 1000, SIN_CATEGORIAS, true, "asc", Pageable.unpaged())));
+        assertEquals(List.of("reloj"), nombres(pujas.findSubastasByUsuarioId(creador.getUsuarioID())));
+    }
+
+    @Test
+    void conLasMismasFechasLaPaginacionNoRepiteNiPierdeSubastas() {
+        for (String nombre : List.of("a", "b", "c", "d")) {
+            subasta(nombre, true, "moda", "10", HOY.plusDays(5));
+        }
+
+        List<String> primera = nombres(subastas.findByFiltroNormal(
+                0, 1000, SIN_CATEGORIAS, true, "asc", PageRequest.of(0, 2)));
+        List<String> segunda = nombres(subastas.findByFiltroNormal(
+                0, 1000, SIN_CATEGORIAS, true, "asc", PageRequest.of(1, 2)));
+
+        assertEquals(List.of("d", "c"), primera);
+        assertEquals(List.of("b", "a"), segunda);
+    }
 }

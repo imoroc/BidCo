@@ -74,7 +74,7 @@ public class AvisoSubastaServiceImpl implements AvisoSubastaService {
         if (!puedeRecibirAvisos(pujador)) {
             return;
         }
-        String html = "<p>La subasta de «" + escapar(subasta.getNombreArticulo()) + "», en la que ibas ganando, "
+        String html = "<p>La subasta de «" + escapar(subasta.getNombreArticulo()) + "», en la que habías pujado, "
                 + "ha sido retirada por la administración de BidCo.</p>"
                 + "<p>Te hemos devuelto " + formatear(devuelto) + " a tu saldo.</p>";
         enviarTrasConfirmar(pujador.getCorreoElectronico(), "Subasta retirada: «" + subasta.getNombreArticulo() + "»", html);

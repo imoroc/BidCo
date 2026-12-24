@@ -32,7 +32,7 @@ Opcionales (con su valor por defecto):
 | `DDL_AUTO` | `update` | Modo de Hibernate; en producción conviene `validate`. |
 | `APP_TIMEZONE` | `Europe/Madrid` | Zona horaria para cerrar subastas y sorteos. |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:4200,https://bid-co.vercel.app` | Orígenes permitidos, separados por comas. |
-| `CORS_ALLOWED_ORIGIN_PATTERNS` | `https://bid-co-*.vercel.app` | Patrones de origen (previews de Vercel). |
+| `CORS_ALLOWED_ORIGIN_PATTERNS` | *(vacío)* | Patrones de origen. No conviene `https://bid-co-*.vercel.app`: cualquiera puede crear un proyecto con ese prefijo. |
 | `SESSION_COOKIE_SAME_SITE` | `none` | Cookie de la sesión de administración. En local: `lax`. |
 | `SESSION_COOKIE_SECURE` | `true` | En local sin HTTPS: `false`. |
 | `CLOUDINARY_CLOUD_NAME` | `dwgi3kagx` | Nombre de la nube de Cloudinary (no es un secreto). |

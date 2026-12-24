@@ -2,19 +2,13 @@
 
 ## Fechas y zona horaria
 
-- Las fechas de inicio y fin de subastas y sorteos se guardan en el modelo como `LocalDate`
-  (solo día, sin hora ni zona). En `database/schema_postgres.sql` las columnas son `TIMESTAMP`
-  (`fecha_inicial`, `fecha_final`, `fecha_inicio`, `fecha_fin`); Hibernate convierte el `LocalDate`
-  a medianoche al escribir y descarta la hora al leer.
-- Todas las comprobaciones de "hoy" usan el reloj único de `AppClockConfig`
-  (`LocalDate.now(clock)`), cuya zona se configura con `app.timezone` (variable `APP_TIMEZONE`,
-  por defecto `Europe/Madrid`). Así el día no depende de la zona del servidor donde se despliegue.
-- Una subasta o un sorteo se considera vencido cuando el día actual es **posterior** a la fecha
-  final: el propio día de la fecha final sigue abierto ("vence hoy") y se cierra al día siguiente.
-- Las marcas de tiempo de pujas y participaciones (`fecha` con `CURRENT_TIMESTAMP`) son
-  informativas y no intervienen en el cierre.
-- Si en el futuro se necesita cierre a una hora concreta, habrá que pasar el modelo a `Instant`
-  o `ZonedDateTime` y la columna a `TIMESTAMP WITH TIME ZONE`.
+- La fecha de cierre de subastas y sorteos es un `Instant` (columna `TIMESTAMP WITH TIME ZONE`): se cierra a una hora
+  exacta. La de inicio sigue siendo un día (`LocalDate`).
+- Al crear una subasta o un sorteo, la fecha de cierre puede llegar como día (`2026-12-01`, cierra al acabar ese día),
+  como fecha y hora sin zona (se interpreta en la zona de la aplicación) o como instante con zona (`FechasCierre`).
+- Todas las comprobaciones de «hoy» y «ahora» usan el reloj único de `AppClockConfig`, cuya zona se configura con
+  `app.timezone` (variable `APP_TIMEZONE`, por defecto `Europe/Madrid`). Así no dependen de la zona del servidor.
+- Las marcas de tiempo de pujas y participaciones (`fecha`) son informativas y no intervienen en el cierre.
 
 ## Límite de intentos (`LoginRateLimiter`)
 
@@ -113,6 +107,17 @@
   dato real, por eso no se ha hecho aquí.
 - Es un suelo contra regresiones, no una medida de calidad: no dice si las pruebas comprueban lo importante.
 
+## Saldo retenido en las subastas a ciegas
+
+- Cada puja guarda en `puja.importe_retenido` lo que tiene retenido (migración V7). Al devolverse o cobrarse pasa a 0,
+  así que no se puede devolver dos veces.
+- Antes solo retenía saldo la puja que pasaba a liderar. Como las demás se aceptaban sin mirar el saldo, probando
+  importes se podía deducir la puja máxima: con saldo 0, una puja aceptada significaba «no lidera» y un «Saldo
+  insuficiente», «lideraría». Ahora toda puja a ciegas exige saldo y lo retiene, y la respuesta es la misma lidere o no.
+- El precio de esa regla es que quien no gana tiene su saldo inmovilizado hasta el cierre. Es lo habitual en una
+  subasta a sobre cerrado con fianza.
+- A igual importe gana la primera puja.
+
 ## Avisos por correo de subastas
 
 - Se avisa de dos hechos: «te han superado» (quien lideraba, cuando otra puja pasa a liderar una subasta normal)
@@ -147,9 +152,9 @@
   la retiró y por qué queda en el log del servidor (el motivo va sin saltos de línea, para evitar inyección en el
   registro). Si se quiere conservar el histórico, es una PR aparte con migración.
 - A diferencia del creador, la administración puede retirar una subasta con pujas: se devuelve el saldo retenido a
-  quien lideraba (el resto ya lo recuperó al ser superado), se borran pujas y comentarios y se retiran al creador los
+  cada pujador que aún lo tuviera (en una normal, solo a quien lideraba; a ciegas, a todos), se borran pujas y comentarios y se retiran al creador los
   50 puntos de crearla. Si ya tiene ganador no se puede (409): los puntos ya se repartieron y el resultado es definitivo.
-- Se avisa por correo al creador (con el motivo, escapado) y a quien lideraba (con el importe devuelto), con las
+- Se avisa por correo al creador (con el motivo, escapado) y a quien recupera saldo (con el importe devuelto), con las
   mismas reglas que los demás avisos: solo cuentas verificadas y tras confirmar la transacción.
 - En la administración, «Moderar subastas» busca por nombre (primeros 12 resultados) y pide el motivo antes de confirmar.
 

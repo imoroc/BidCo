@@ -20,17 +20,24 @@ import com.bidco.api_rest.service.contract.AvisoSubastaService;
 import com.bidco.api_rest.service.contract.CloudinaryService;
 import com.bidco.api_rest.service.contract.SubastaService;
 import jakarta.persistence.EntityNotFoundException;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.bidco.api_rest.util.FechasCierre;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.text.Normalizer;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 public class SubastaServiceImpl implements SubastaService {
@@ -49,10 +56,12 @@ public class SubastaServiceImpl implements SubastaService {
     private final AvisoSubastaService avisos;
     private final ComentarioRepository comentarioRepository;
     private final Clock clock;
+    private final TransactionTemplate transaccion;
 
     public SubastaServiceImpl(SubastaRepository subastaRepository, SubastaMapper subastaMapper, UsuarioMapper usuarioMapper,
                 UsuarioRepository usuarioRepository, PujaRepository pujaRepository, PujaMapper pujaMapper,
-                CloudinaryService cloudinaryService, AvisoSubastaService avisos, ComentarioRepository comentarioRepository, Clock clock) {
+                CloudinaryService cloudinaryService, AvisoSubastaService avisos, ComentarioRepository comentarioRepository, Clock clock,
+                PlatformTransactionManager gestorTransacciones) {
         this.subastaRepository = subastaRepository;
         this.subastaMapper = subastaMapper;
         this.usuarioMapper = usuarioMapper;
@@ -63,53 +72,61 @@ public class SubastaServiceImpl implements SubastaService {
         this.avisos = avisos;
         this.comentarioRepository = comentarioRepository;
         this.clock = clock;
+        this.transaccion = new TransactionTemplate(gestorTransacciones);
     }
 
+    /**
+     * La imagen se sube fuera de la transacción: puede tardar segundos y, mientras tanto, no debe ocupar una
+     * conexión a la base ni dejar desfasado el saldo del usuario. Después se guarda todo en una transacción corta.
+     */
     @Override
-    @Transactional
-    public SubastaResponseDTO crearSubasta(SubastaCreateDTO subastaCreateDTO, MultipartFile imagen) {
-        if(subastaCreateDTO == null){
+    public SubastaResponseDTO crearSubasta(Long creadorId, SubastaCreateDTO subastaCreateDTO, MultipartFile imagen) {
+        if (subastaCreateDTO == null) {
             throw new IllegalArgumentException("La subasta no puede ser nula");
         }
+        Subasta subasta = prepararSubasta(subastaCreateDTO);
 
-        Subasta subasta = subastaMapper.subastaCreateDTOToSubasta(subastaCreateDTO);
-        subasta.setPrecioFinal(subasta.getPrecioInicial());
+        Usuario creador = usuarioRepository.findById(creadorId)
+                .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
+        if (!creador.isCorreoVerificado()) {
+            throw new CorreoNoVerificadoException();
+        }
+        if (imagen != null && !imagen.isEmpty()) {
+            subasta.setImagen(cloudinaryService.uploadFile(imagen));
+        }
 
-        Instant fechaFinal = FechasCierre.parsear(subastaCreateDTO.getFechaFinal(), clock.getZone());
+        return transaccion.execute(estado -> {
+            Usuario bloqueado = usuarioRepository.findByIdForUpdate(creadorId)
+                    .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
+            bloqueado.setPuntos(bloqueado.getPuntos() + PUNTOS_POR_CREAR);
+            usuarioRepository.save(bloqueado);
+            subasta.setCreador(bloqueado);
+            subastaRepository.save(subasta);
+            return subastaMapper.subastaToSubastaResponseDTO(subasta);
+        });
+    }
+
+    /** Subasta nueva con los datos del cliente ya comprobados y los que decide el servidor. */
+    private Subasta prepararSubasta(SubastaCreateDTO datos) {
+        Instant fechaFinal = FechasCierre.parsear(datos.getFechaFinal(), clock.getZone());
         if (!fechaFinal.isAfter(clock.instant())) {
             throw new IllegalArgumentException("La fecha final debe ser posterior a la actual");
         }
+        LocalDate hoy = LocalDate.now(clock);
+        LocalDate inicio = datos.getFechaInicial() == null || datos.getFechaInicial().isBefore(hoy)
+                ? hoy : datos.getFechaInicial();
+        if (!inicio.atStartOfDay(clock.getZone()).toInstant().isBefore(fechaFinal)) {
+            throw new IllegalArgumentException("La fecha de inicio debe ser anterior al cierre");
+        }
+
+        Subasta subasta = subastaMapper.subastaCreateDTOToSubasta(datos);
+        subasta.setNombreArticulo(datos.getNombreArticulo().trim());
+        subasta.setDescripcion(datos.getDescripcion().trim());
+        subasta.setCategoria(normalizarCategoria(datos.getCategoria()));
+        subasta.setPrecioFinal(subasta.getPrecioInicial());
+        subasta.setFechaInicial(inicio);
         subasta.setFechaFinal(fechaFinal);
-
-        Usuario user = usuarioRepository.findById(subasta.getCreador().getUsuarioID())
-                .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
-        
-        if (!user.isCorreoVerificado()) {
-            throw new CorreoNoVerificadoException();
-        }
-        user.setPuntos(user.getPuntos() + PUNTOS_POR_CREAR);
-
-        if(imagen != null && !imagen.isEmpty()) {
-            try {
-                // 1. Subimos la imagen a Cloudinary y obtenemos la URL definitiva
-                String urlImagenNube = cloudinaryService.uploadFile(imagen);
-                
-                // 2. Guardamos esa URL en nuestra base de datos
-                subasta.setImagen(urlImagenNube);
-                
-            } catch (IllegalArgumentException e) {
-                
-                throw e;
-                
-            } catch (Exception e) {
-                throw new RuntimeException("Error al subir la imagen a la nube", e);
-            }
-        }
-
-        subastaRepository.save(subasta);
-        usuarioRepository.save(user);
-        
-        return subastaMapper.subastaToSubastaResponseDTO(subasta);
+        return subasta;
     }
 
     @Override
@@ -135,7 +152,10 @@ public class SubastaServiceImpl implements SubastaService {
     @Transactional
     public void cancelarSubasta(Long id, Long usuarioId) {
         Subasta subasta = obtenerModificable(id, usuarioId);
-        quitarPuntosDeCreacion(usuarioId);
+        Usuario creador = usuarioRepository.findByIdForUpdate(usuarioId)
+                .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
+        quitarPuntosDeCreacion(creador);
+        usuarioRepository.save(creador);
         comentarioRepository.eliminarPorSubasta(id);
         subastaRepository.delete(subasta);
     }
@@ -152,28 +172,24 @@ public class SubastaServiceImpl implements SubastaService {
             throw new IllegalStateException("La subasta ya se cerró con ganador y no se puede retirar");
         }
 
-        // Solo quien lidera tiene saldo retenido (a los demás se les devolvió al ser superados).
-        Puja lider = pujaRepository.findTopBySubastaIdOrderByImporteDesc(id);
-        Usuario pujador = null;
-        if (lider != null) {
-            pujador = usuarioRepository.findByIdForUpdate(lider.getPujador().getUsuarioID())
-                    .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
-            pujador.setSaldo(pujador.getSaldo().add(lider.getImporte()));
-            usuarioRepository.save(pujador);
-        }
-
+        List<Puja> retenidas = pujaRepository.findConSaldoRetenido(id);
         Usuario creador = subasta.getCreador();
+        Set<Long> implicados = idsDePujadores(retenidas);
         if (creador != null) {
-            quitarPuntosDeCreacion(creador.getUsuarioID());
+            implicados.add(creador.getUsuarioID());
         }
+        Map<Long, Usuario> bloqueados = SaldoRetenido.bloquear(usuarioRepository, implicados);
 
         // Los avisos leen la subasta ahora y salen solo si la transacción se confirma.
+        for (Puja puja : retenidas) {
+            BigDecimal devuelto = SaldoRetenido.devolver(puja, bloqueados);
+            avisos.subastaRetiradaAlPujador(bloqueados.get(puja.getPujador().getUsuarioID()), subasta, devuelto);
+        }
         if (creador != null) {
+            quitarPuntosDeCreacion(bloqueados.get(creador.getUsuarioID()));
             avisos.subastaRetiradaAlCreador(creador, subasta, motivo.trim());
         }
-        if (pujador != null) {
-            avisos.subastaRetiradaAlPujador(pujador, subasta, lider.getImporte());
-        }
+        usuarioRepository.saveAll(bloqueados.values());
 
         pujaRepository.eliminarPorSubasta(id);
         comentarioRepository.eliminarPorSubasta(id);
@@ -181,11 +197,23 @@ public class SubastaServiceImpl implements SubastaService {
     }
 
     /** Crear la subasta dio 50 puntos: al retirarla se devuelven, para que no se pueda abusar de ello. */
-    private void quitarPuntosDeCreacion(Long usuarioId) {
-        Usuario creador = usuarioRepository.findByIdForUpdate(usuarioId)
-                .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
+    private static void quitarPuntosDeCreacion(Usuario creador) {
         creador.setPuntos(Math.max(0, creador.getPuntos() - PUNTOS_POR_CREAR));
-        usuarioRepository.save(creador);
+    }
+
+    /** El saldo que retenía la puja ganadora pasa a quien creó la subasta. */
+    private static void cobrar(Subasta subasta, Puja ganadora, Map<Long, Usuario> bloqueados) {
+        if (subasta.getCreador() != null) {
+            Usuario vendedor = bloqueados.get(subasta.getCreador().getUsuarioID());
+            vendedor.setSaldo(vendedor.getSaldo().add(ganadora.getImporteRetenido()));
+        }
+        ganadora.setImporteRetenido(BigDecimal.ZERO);
+    }
+
+    private static Set<Long> idsDePujadores(List<Puja> pujas) {
+        Set<Long> ids = new HashSet<>();
+        pujas.forEach(p -> ids.add(p.getPujador().getUsuarioID()));
+        return ids;
     }
 
     /**
@@ -237,19 +265,33 @@ public class SubastaServiceImpl implements SubastaService {
             return;
         }
 
-        Usuario user = usuarioRepository.findById(puja.getPujador().getUsuarioID())
-                .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
+        List<Puja> retenidas = pujaRepository.findConSaldoRetenido(id);
+        Long ganadorId = puja.getPujador().getUsuarioID();
+        Set<Long> implicados = idsDePujadores(retenidas);
+        implicados.add(ganadorId);
+        if (subasta.getCreador() != null) {
+            implicados.add(subasta.getCreador().getUsuarioID());
+        }
+        Map<Long, Usuario> bloqueados = SaldoRetenido.bloquear(usuarioRepository, implicados);
 
-        user.setPuntos(user.getPuntos() + (subasta.isSubastaNormal() ? 100 : 200));
+        // A ciegas también retienen saldo las pujas que no han ganado: se devuelve ahora.
+        retenidas.stream()
+                .filter(p -> p != puja)
+                .forEach(p -> SaldoRetenido.devolver(p, bloqueados));
+        cobrar(subasta, puja, bloqueados);
+
+        Usuario ganador = bloqueados.get(ganadorId);
+        ganador.setPuntos(ganador.getPuntos() + (subasta.isSubastaNormal() ? 100 : 200));
         puja.setGanadora(true);
-        subasta.setGanador(user.getUsuarioID());
+        subasta.setGanador(ganadorId);
         // En subastas a ciegas el precio definitivo se publica ahora, al cerrarse.
         subasta.setPrecioFinal(puja.getImporte());
 
         subastaRepository.save(subasta);
         pujaRepository.save(puja);
-        usuarioRepository.save(user);
-        avisos.subastaGanada(user, subasta, puja.getImporte());
+        pujaRepository.saveAll(retenidas);
+        usuarioRepository.saveAll(bloqueados.values());
+        avisos.subastaGanada(ganador, subasta, puja.getImporte());
     }
 
     @Override

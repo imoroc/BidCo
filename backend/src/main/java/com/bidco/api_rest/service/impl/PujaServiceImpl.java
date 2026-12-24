@@ -22,7 +22,10 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -92,8 +95,8 @@ public class PujaServiceImpl implements PujaService {
             if (importe.compareTo(actual) <= 0) {
                 throw new IllegalArgumentException("La puja tiene que ser mayor que el precio actual");
             }
-        } else if (importe.compareTo(precioInicial) <= 0) {
-            throw new IllegalArgumentException("La puja tiene que ser mayor que el precio base");
+        } else {
+            comprobarPujaACiegas(subasta, pujadorId, importe, precioInicial);
         }
 
         boolean lidera = pujaAnterior == null || importe.compareTo(pujaAnterior.getImporte()) > 0;
@@ -101,19 +104,17 @@ public class PujaServiceImpl implements PujaService {
         Puja puja = pujaMapper.pujaCreateDTOToPuja(pujaCreateDTO);
         puja.setFecha(hoy);
         puja.setGanadora(false);
+        retenerSaldo(subasta, pujadorId, importe);
+        puja.setImporteRetenido(importe);
 
-        if (lidera) {
-            retenerSaldo(pujadorId, pujaAnterior, importe);
-            // En subastas a ciegas el precio no se actualiza hasta el cierre: si no,
-            // el listado público revelaría la puja máxima.
-            if (subasta.isSubastaNormal()) {
-                subasta.setPrecioFinal(importe);
-                prolongarPlazoSiHaceFalta(subasta);
-                subastaRepository.save(subasta);
-                eventos.publicarPuja(subasta.getSubastaID(), importe, subasta.getFechaFinal());
-            }
+        // En subastas a ciegas el precio no se actualiza hasta el cierre: si no,
+        // el listado público revelaría la puja máxima.
+        if (subasta.isSubastaNormal()) {
+            subasta.setPrecioFinal(importe);
+            prolongarPlazoSiHaceFalta(subasta);
+            subastaRepository.save(subasta);
+            eventos.publicarPuja(subasta.getSubastaID(), importe, subasta.getFechaFinal());
         }
-        // Una puja a ciegas que no supera a la máxima no puede ganar: se registra sin retener saldo.
 
         pujaRepository.save(puja);
         avisarSiSeHaSuperado(subasta, pujaAnterior, pujadorId, lidera, importe);
@@ -149,50 +150,46 @@ public class PujaServiceImpl implements PujaService {
         }
     }
 
+    /** A ciegas solo se comprueba el precio base y la puja anterior del propio usuario, que ya conoce. */
+    private void comprobarPujaACiegas(Subasta subasta, Long pujadorId, BigDecimal importe, BigDecimal precioInicial) {
+        if (importe.compareTo(precioInicial) <= 0) {
+            throw new IllegalArgumentException("La puja tiene que ser mayor que el precio base");
+        }
+        BigDecimal propia = pujaRepository.findImporteMaximoDe(subasta.getSubastaID(), pujadorId);
+        if (propia != null && importe.compareTo(propia) <= 0) {
+            throw new IllegalArgumentException("La puja tiene que ser mayor que tu puja anterior");
+        }
+    }
+
     /**
-     * Devuelve el saldo retenido a la puja líder anterior y retiene el de la nueva.
-     * Los usuarios se bloquean en orden de id para evitar interbloqueos entre subastas.
+     * Retiene el importe de la puja nueva y libera lo que deja de hacer falta. En una subasta normal se devuelve
+     * el saldo a quien lideraba. En una a ciegas cada puja retiene su importe hasta el cierre, lidere o no, y solo
+     * se libera la anterior del mismo usuario: si el saldo o el resultado dependieran de las pujas de los demás,
+     * bastaría con probar importes para averiguar la máxima.
      */
-    private void retenerSaldo(Long pujadorId, Puja pujaAnterior, BigDecimal importe) {
-        Long anteriorId = pujaAnterior != null ? pujaAnterior.getPujador().getUsuarioID() : null;
+    private void retenerSaldo(Subasta subasta, Long pujadorId, BigDecimal importe) {
+        List<Puja> aLiberar = pujaRepository.findConSaldoRetenido(subasta.getSubastaID()).stream()
+                .filter(p -> subasta.isSubastaNormal() || p.getPujador().getUsuarioID().equals(pujadorId))
+                .toList();
 
-        Usuario pujador;
-        Usuario anterior = null;
-        if (anteriorId == null || anteriorId.equals(pujadorId)) {
-            pujador = bloquearUsuario(pujadorId);
-            if (anteriorId != null) {
-                anterior = pujador;
-            }
-        } else if (anteriorId < pujadorId) {
-            anterior = bloquearUsuario(anteriorId);
-            pujador = bloquearUsuario(pujadorId);
-        } else {
-            pujador = bloquearUsuario(pujadorId);
-            anterior = bloquearUsuario(anteriorId);
-        }
+        Set<Long> implicados = new HashSet<>();
+        implicados.add(pujadorId);
+        aLiberar.forEach(p -> implicados.add(p.getPujador().getUsuarioID()));
+        Map<Long, Usuario> bloqueados = SaldoRetenido.bloquear(usuarioRepository, implicados);
 
-        if (anterior != null) {
-            anterior.setSaldo(anterior.getSaldo().add(pujaAnterior.getImporte()));
-        }
-
+        Usuario pujador = bloqueados.get(pujadorId);
         if (!pujador.isCorreoVerificado()) {
             throw new CorreoNoVerificadoException();
         }
+        aLiberar.forEach(p -> SaldoRetenido.devolver(p, bloqueados));
         if (pujador.getSaldo().compareTo(importe) < 0) {
             // La transacción se revierte y la devolución anterior no llega a persistirse.
             throw new IllegalArgumentException("Saldo insuficiente");
         }
         pujador.setSaldo(pujador.getSaldo().subtract(importe));
 
-        if (anterior != null && anterior != pujador) {
-            usuarioRepository.save(anterior);
-        }
-        usuarioRepository.save(pujador);
-    }
-
-    private Usuario bloquearUsuario(Long usuarioId) {
-        return usuarioRepository.findByIdForUpdate(usuarioId)
-                .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
+        pujaRepository.saveAll(aLiberar);
+        usuarioRepository.saveAll(bloqueados.values());
     }
 
     /** En una subasta a ciegas las pujas no se muestran hasta que termina el plazo. */

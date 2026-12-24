@@ -47,6 +47,8 @@ public class UsuarioServiceImpl implements UsuarioService {
     private final Clock clock;
     private final VerificacionCorreoService verificacionCorreoService;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+    /** Hash de un valor aleatorio, para gastar el mismo tiempo cuando la cuenta no existe. */
+    private final String hashDeRelleno = passwordEncoder.encode(UUID.randomUUID().toString());
 
     public UsuarioServiceImpl(
             UsuarioRepository usuarioRepository,
@@ -99,8 +101,9 @@ public class UsuarioServiceImpl implements UsuarioService {
     }
 
     @Override
+    @Transactional
     public UsuarioResponseDTO actualizarUsuario(Long id, UsuarioUpdateDTO dto) {
-        Usuario usuario = usuarioRepository.findById(id)
+        Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
 
         usuarioRepository.findByNombreUsuario(dto.getNombreUsuario())
@@ -170,21 +173,20 @@ public class UsuarioServiceImpl implements UsuarioService {
         if (usuarioOpt.isEmpty()) {
             usuarioOpt = usuarioRepository.findByCorreoElectronico(loginDTO.getIdentificador());
         }
-        if (usuarioOpt.isEmpty()) {
+        // Se compara siempre, aunque la cuenta no exista: si no, la respuesta más rápida lo revelaría.
+        String hash = usuarioOpt.map(Usuario::getContrasena).orElse(hashDeRelleno);
+        boolean coincide = passwordEncoder.matches(loginDTO.getContrasena(), hash);
+        if (usuarioOpt.isEmpty() || !coincide) {
             throw new AuthenticationFailedException("Credenciales incorrectas");
         }
-
         Usuario usuario = usuarioOpt.get();
-        if (!passwordEncoder.matches(loginDTO.getContrasena(), usuario.getContrasena())) {
-            throw new AuthenticationFailedException("Credenciales incorrectas");
-        }
         return jwtUtil.generateToken(usuario.getUsuarioID().toString(), "USER", usuario.getTokenVersion());
     }
 
     @Override
     @Transactional
     public String updatePassword(Long id, String currentPassword, String newPassword) {
-        Usuario usuario = usuarioRepository.findById(id)
+        Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
 
         if (currentPassword == null || !passwordEncoder.matches(currentPassword, usuario.getContrasena())) {
@@ -213,8 +215,9 @@ public class UsuarioServiceImpl implements UsuarioService {
     }
 
     @Override
+    @Transactional
     public UsuarioResponseDTO actualizarPrivacidad(Long id, PrivacidadDTO dto) {
-        Usuario usuario = usuarioRepository.findById(id)
+        Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
         usuario.setPrivacidadAnonimoPujas(dto.getPrivacidadAnonimoPujas());
         usuario.setPrivacidadEstadisticas(dto.getPrivacidadEstadisticas());

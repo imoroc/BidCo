@@ -13,7 +13,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 public interface SubastaService {
 
-    SubastaResponseDTO crearSubasta(SubastaCreateDTO subastaCreateDTO, MultipartFile imagen);
+    SubastaResponseDTO crearSubasta(Long creadorId, SubastaCreateDTO subastaCreateDTO, MultipartFile imagen);
     SubastaResponseDTO buscarSubastaPorId(Long id);
 
     /** Cambia nombre, descripción y categoría. Solo el creador y mientras no haya pujas ni haya cerrado. */

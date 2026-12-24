@@ -60,10 +60,10 @@ Usuario y experto se identifican con un token JWT y tienen su propio acceso (`/l
 
 - No se puede pujar en una subasta propia, ni antes de su inicio ni después de su cierre.
 - En una subasta **normal**, la puja debe superar el precio actual (o el base si aún no hay pujas). El importe de la puja líder queda retenido del saldo y se devuelve cuando alguien la supera.
-- En una subasta **a ciegas**, basta con superar el precio base. El precio no se actualiza ni se muestran las pujas hasta el cierre, para no revelar la máxima. Una puja que no supera a la líder se registra sin retener saldo.
+- En una subasta **a ciegas**, basta con superar el precio base. El precio no se actualiza ni se muestran las pujas hasta el cierre, para no revelar la máxima. Cada puja retiene su importe hasta el cierre, lidere o no, para que el saldo no delate si es la más alta; al cerrarse se devuelve a quien no ha ganado. Para volver a pujar hay que superar la puja propia anterior, que se libera.
 - Un usuario no puede gastar el mismo saldo dos veces en paralelo: la fila del usuario se bloquea durante la puja.
 
-**Cierre de subastas.** El cierre es un instante exacto (hora de cierre, en la zona `Europe/Madrid`). Pasado ese instante, gana la puja más alta y el ganador recibe 100 puntos (normal) o 200 (a ciegas). En las ciegas el precio definitivo se publica en ese momento. El cierre es **idempotente**: si ya hay ganador, repetir la petición no vuelve a repartir puntos, y dos cierres simultáneos no pueden puntuar dos veces. Un proceso programado del servidor revisa cada minuto las subastas y los sorteos vencidos con pujas o participaciones y los cierra, de modo que no hace falta que nadie abra su ficha (se ajusta con `CIERRE_INTERVALO_MS` y se desactiva con `CIERRE_ACTIVO=false`).
+**Cierre de subastas.** El cierre es un instante exacto (hora de cierre, en la zona `Europe/Madrid`). Pasado ese instante, gana la puja más alta y el ganador recibe 100 puntos (normal) o 200 (a ciegas) y el importe pasa del saldo retenido al saldo de quien creó la subasta. En las ciegas el precio definitivo se publica en ese momento. El cierre es **idempotente**: si ya hay ganador, repetir la petición no vuelve a repartir puntos, y dos cierres simultáneos no pueden puntuar dos veces. Un proceso programado del servidor revisa cada minuto las subastas y los sorteos vencidos con pujas o participaciones y los cierra, de modo que no hace falta que nadie abra su ficha (se ajusta con `CIERRE_INTERVALO_MS` y se desactiva con `CIERRE_ACTIVO=false`).
 
 **Anti-sniping.** En las subastas normales, si una puja pasa a liderar con menos de 5 minutos para el cierre, este se retrasa hasta 5 minutos después de esa puja, de modo que nadie gana con una puja de último segundo sin dejar margen para responder. Las subastas a ciegas no se prolongan. Se ajusta con `ANTISNIPING_MINUTOS` (0 lo desactiva).
 
@@ -90,16 +90,14 @@ sequenceDiagram
     alt Subasta normal
         A->>A: El importe debe superar la puja actual
     else Subasta a ciegas
-        A->>A: El importe debe superar el precio base
+        A->>A: El importe debe superar el precio base y la puja propia anterior
     end
-    alt La puja pasa a liderar
-        A->>DB: Bloquea a los usuarios en orden de id
-        A->>DB: Devuelve el saldo al líder anterior
-        A->>A: Exige correo verificado y saldo suficiente
-        A->>DB: Retiene el importe del saldo
-        opt Subasta normal
-            A->>DB: Actualiza el precio y aplica el anti-sniping
-        end
+    A->>DB: Bloquea a los usuarios en orden de id
+    A->>DB: Libera el saldo del líder anterior (normal) o de la puja propia anterior (a ciegas)
+    A->>A: Exige correo verificado y saldo suficiente
+    A->>DB: Retiene el importe del saldo
+    opt Subasta normal
+        A->>DB: Actualiza el precio y aplica el anti-sniping
     end
     A->>DB: Guarda la puja
     A-->>F: Devuelve la puja
@@ -402,7 +400,7 @@ BidCo/
 
 | Síntoma | Causa y solución |
 |---|---|
-| El navegador bloquea las peticiones por CORS | El origen del frontend no está permitido. Añádelo a `CORS_ALLOWED_ORIGINS` (o un patrón a `CORS_ALLOWED_ORIGIN_PATTERNS`). |
+| El navegador bloquea las peticiones por CORS | El origen del frontend no está permitido. Añádelo a `CORS_ALLOWED_ORIGINS` (o la URL exacta del preview, si quieres probarlo contra esa API). |
 | El backend no arranca: `JWT_SECRET debe contener al menos 32 bytes` | El secreto es demasiado corto o falta. Genera uno con `openssl rand -base64 48`. |
 | El script SQL falla por `pgcrypto` | La base necesita permiso para `CREATE EXTENSION pgcrypto`. |
 | `Port 8080 was already in use` o `4200` ocupado | Cierra el proceso que usa el puerto o cambia el puerto con `server.port` / `ng serve --port`. |

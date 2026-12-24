@@ -89,6 +89,7 @@ CREATE TABLE puja (
     fecha TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     importe DECIMAL(10,2) NOT NULL,
     ganadora BOOLEAN DEFAULT FALSE,
+    importe_retenido DECIMAL(10,2) NOT NULL DEFAULT 0,
     usuario_id BIGINT NOT NULL,
     subasta_id BIGINT NOT NULL,
     FOREIGN KEY (usuario_id) REFERENCES usuario(usuario_id),
