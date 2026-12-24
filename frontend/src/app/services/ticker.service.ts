@@ -43,9 +43,7 @@ export class TickerService implements OnDestroy {
     }
 
     private iniciar(): void {
-        if (this.temporizador === null) {
-            this.temporizador = setInterval(() => this.pulsar(), INTERVALO_TICKER_MS);
-        }
+        this.temporizador ??= setInterval(() => this.pulsar(), INTERVALO_TICKER_MS);
     }
 
     private detener(): void {

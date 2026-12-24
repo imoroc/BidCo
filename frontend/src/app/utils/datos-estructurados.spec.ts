@@ -33,7 +33,7 @@ describe('datos-estructurados', () => {
   it('resume la descripción a una línea y la acota', () => {
     expect(resumirDescripcion('  uno\n\n dos   tres ')).toBe('uno dos tres');
     const larga = resumirDescripcion('a'.repeat(900));
-    expect(larga.length).toBe(500);
+    expect(larga).toHaveSize(500);
     expect(larga.endsWith('…')).toBeTrue();
   });
 
