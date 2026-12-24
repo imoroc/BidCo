@@ -30,7 +30,8 @@ jobs:
           cache: "npm"
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
-        run: npm ci
+        # Sin scripts de instalación: una dependencia comprometida no puede ejecutar código en el CI.
+        run: npm ci --ignore-scripts
       - name: Audit dependencies
         run: npm audit --audit-level=moderate
       - name: Unit tests
