@@ -3,6 +3,7 @@ package com.bidco.api_rest.controller;
 import com.bidco.api_rest.config.LoginRateLimiter;
 import com.bidco.api_rest.dto.trabajador.TrabajadorResponseDTO;
 import com.bidco.api_rest.exception.AuthenticationFailedException;
+import com.bidco.api_rest.exception.ContrasenaActualIncorrectaException;
 import com.bidco.api_rest.exception.GlobalExceptionHandler;
 import com.bidco.api_rest.service.contract.TrabajadorService;
 import org.junit.jupiter.api.BeforeEach;
@@ -100,22 +101,45 @@ class TrabajadorControllerTest {
         verifyNoInteractions(trabajadorService);
     }
 
+    private String cambios(String contrasenaActual) {
+        return "{\"correoElectronico\":\"experto@example.com\",\"contrasenaActual\":\"" + contrasenaActual + "\"}";
+    }
+
+    private ResultActions actualizar(String sujeto) throws Exception {
+        return mvc.perform(json(put("/api/trabajadores").requestAttr(ATRIBUTO_SUJETO, sujeto), cambios(clave)));
+    }
+
     @Test
     void actualizarUsaElSujetoDelToken() throws Exception {
         when(trabajadorService.actualizarTrabajador(eq(4L), any())).thenReturn(trabajador());
 
-        mvc.perform(json(put("/api/trabajadores").requestAttr(ATRIBUTO_SUJETO, "4"),
-                        alta("experto@example.com", clave)))
-                .andExpect(status().isOk());
+        actualizar("4").andExpect(status().isOk());
 
         verify(trabajadorService).actualizarTrabajador(eq(4L), any());
     }
 
     @Test
+    void actualizarSinLaContrasenaActualDevuelve400() throws Exception {
+        mvc.perform(json(put("/api/trabajadores").requestAttr(ATRIBUTO_SUJETO, "4"), cambios("")))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(trabajadorService);
+    }
+
+    @Test
+    void probarContrasenasActualesSeBloqueaTrasDemasiadosFallos() throws Exception {
+        when(trabajadorService.actualizarTrabajador(eq(4L), any()))
+                .thenThrow(new ContrasenaActualIncorrectaException("Contraseña actual incorrecta"));
+
+        for (int i = 0; i < FALLOS_MAXIMOS; i++) {
+            actualizar("4").andExpect(status().isBadRequest());
+        }
+        actualizar("4").andExpect(status().isTooManyRequests());
+    }
+
+    @Test
     void actualizarConUnaIdentidadNoNumericaDevuelve403SinLlamarAlServicio() throws Exception {
-        mvc.perform(json(put("/api/trabajadores").requestAttr(ATRIBUTO_SUJETO, "no-numerico"),
-                        alta("experto@example.com", clave)))
-                .andExpect(status().isForbidden());
+        actualizar("no-numerico").andExpect(status().isForbidden());
 
         verifyNoInteractions(trabajadorService);
     }
@@ -123,21 +147,12 @@ class TrabajadorControllerTest {
     // ---- Consultas ----
 
     @Test
-    void consultarPorIdDevuelveElTrabajador() throws Exception {
-        when(trabajadorService.buscarTrabajadorPorId(4L)).thenReturn(trabajador());
+    void consultarLaPropiaCuentaDevuelveSusDatos() throws Exception {
+        when(trabajadorService.buscarTrabajadorPorId(4L, 4L)).thenReturn(trabajador());
 
-        mvc.perform(get("/api/trabajadores/4"))
+        mvc.perform(get("/api/trabajadores/4").requestAttr(ATRIBUTO_SUJETO, "4"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.trabajadorID").value(4));
-    }
-
-    @Test
-    void consultarPorNombreDeUsuarioDevuelveElTrabajador() throws Exception {
-        when(trabajadorService.buscarTrabajadorPorNombreUsuario("experto1")).thenReturn(trabajador());
-
-        mvc.perform(get("/api/trabajadores/buscar").param("nombreUsuario", "experto1"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.correoElectronico").value("experto@example.com"));
     }
 
     // ---- Acceso ----

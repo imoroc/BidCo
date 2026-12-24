@@ -37,12 +37,12 @@ public class JwtUtil {
         this.signingKey = Keys.hmacShaKeyFor(keyBytes);
     }
 
-    /** Token sin versión de sesión (trabajadores y expertos, que no se revocan). */
+    /** Token sin versión de sesión: el filtro lo trata como versión 0. */
     public String generateToken(String subject, String role) {
         return builder(subject, role).compact();
     }
 
-    /** Token de usuario con la versión de sesión con la que se emite. */
+    /** Token con la versión de sesión con la que se emite. */
     public String generateToken(String subject, String role, int tokenVersion) {
         return builder(subject, role).claim(CLAIM_VERSION, tokenVersion).compact();
     }

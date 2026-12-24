@@ -4,15 +4,18 @@ import com.bidco.api_rest.config.JwtUtil;
 import com.bidco.api_rest.dto.trabajador.LoginTrabajadorDTO;
 import com.bidco.api_rest.dto.trabajador.TrabajadorCreateDTO;
 import com.bidco.api_rest.dto.trabajador.TrabajadorResponseDTO;
+import com.bidco.api_rest.dto.trabajador.TrabajadorUpdateDTO;
 import com.bidco.api_rest.mapper.TrabajadorMapper;
 import com.bidco.api_rest.model.Trabajador;
 import com.bidco.api_rest.repository.TrabajadorRepository;
 import com.bidco.api_rest.exception.AuthenticationFailedException;
+import com.bidco.api_rest.exception.ContrasenaActualIncorrectaException;
 import com.bidco.api_rest.exception.ForbiddenException;
 import com.bidco.api_rest.service.contract.TrabajadorService;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
@@ -44,38 +47,35 @@ public class TrabajadorServiceImpl implements TrabajadorService {
     }
 
     @Override
-    public TrabajadorResponseDTO actualizarTrabajador(Long solicitanteId, TrabajadorCreateDTO dto) {
-        if (dto == null) {
-            throw new IllegalArgumentException("El trabajador no puede ser nulo");
-        }
-        Trabajador trabajador = trabajadorRepository.findByNombreUsuario(dto.getNombreUsuario())
-                .orElseThrow(() -> new EntityNotFoundException("Trabajador no encontrado"));
+    @Transactional
+    public TrabajadorResponseDTO actualizarTrabajador(Long solicitanteId, TrabajadorUpdateDTO datos) {
+        // La cuenta sale del token, no de los datos enviados: cada trabajador solo puede modificar la suya.
+        Trabajador trabajador = buscarPorId(solicitanteId);
 
-        // Cada trabajador solo puede modificar su propia cuenta.
-        if (solicitanteId == null || !solicitanteId.equals(trabajador.getTrabajadorID())) {
-            throw new ForbiddenException("No puedes modificar los datos de otro trabajador");
+        if (!passwordEncoder.matches(datos.contrasenaActual(), trabajador.getContraseña())) {
+            throw new ContrasenaActualIncorrectaException("Contraseña actual incorrecta");
         }
 
-        trabajador.setCorreoElectronico(dto.getCorreoElectronico());
-        if (dto.getContraseña() != null && !dto.getContraseña().isBlank()) {
-            trabajador.setContraseña(passwordEncoder.encode(dto.getContraseña()));
+        trabajador.setCorreoElectronico(datos.correoElectronico());
+        if (datos.contrasenaNueva() != null) {
+            trabajador.setContraseña(passwordEncoder.encode(datos.contrasenaNueva()));
+            trabajador.invalidarSesiones();
         }
 
         return trabajadorMapper.trabajadorToTrabajadorResponseDTO(trabajadorRepository.save(trabajador));
     }
 
     @Override
-    public TrabajadorResponseDTO buscarTrabajadorPorId(Long id) {
-        Trabajador trabajador = trabajadorRepository.findById(id)
-                .orElseThrow(() -> new EntityNotFoundException("Trabajador no encontrado"));
-        return trabajadorMapper.trabajadorToTrabajadorResponseDTO(trabajador);
+    public TrabajadorResponseDTO buscarTrabajadorPorId(Long id, Long solicitanteId) {
+        if (!id.equals(solicitanteId)) {
+            throw new ForbiddenException("No puedes consultar los datos de otro trabajador");
+        }
+        return trabajadorMapper.trabajadorToTrabajadorResponseDTO(buscarPorId(id));
     }
 
-    @Override
-    public TrabajadorResponseDTO buscarTrabajadorPorNombreUsuario(String nombreUsuario) {
-        Trabajador trabajador = trabajadorRepository.findByNombreUsuario(nombreUsuario)
+    private Trabajador buscarPorId(Long id) {
+        return trabajadorRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Trabajador no encontrado"));
-        return trabajadorMapper.trabajadorToTrabajadorResponseDTO(trabajador);
     }
 
     @Override
@@ -95,6 +95,6 @@ public class TrabajadorServiceImpl implements TrabajadorService {
         }
 
         String role = trabajador.isExperto() ? "EXPERT" : "WORKER";
-        return jwtUtil.generateToken(trabajador.getTrabajadorID().toString(), role);
+        return jwtUtil.generateToken(trabajador.getTrabajadorID().toString(), role, trabajador.getTokenVersion());
     }
 }

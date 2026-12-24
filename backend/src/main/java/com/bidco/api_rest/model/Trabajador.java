@@ -27,6 +27,10 @@ public class Trabajador {
     @Column(name = "rol_trabajador",nullable = false)
     private boolean experto;
 
+    // Versión de sesión: ver V8__version_de_token_de_trabajador.sql.
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion = 0;
+
     @OneToMany(mappedBy = "trabajador",fetch = FetchType.LAZY)
     private List<Comentario> comentarios;
 
@@ -94,6 +98,15 @@ public class Trabajador {
 
     public void setTrabajadorID(Long trabajadorID) {
         this.trabajadorID = trabajadorID;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
+    }
+
+    /** Deja sin validez todos los tokens y sesiones emitidos hasta ahora. */
+    public void invalidarSesiones() {
+        this.tokenVersion++;
     }
 
     public boolean getRolTrabajador() {

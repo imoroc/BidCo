@@ -2,7 +2,10 @@ package com.bidco.api_rest.service;
 
 import com.bidco.api_rest.config.JwtUtil;
 import com.bidco.api_rest.dto.trabajador.LoginTrabajadorDTO;
+import com.bidco.api_rest.dto.trabajador.TrabajadorUpdateDTO;
 import com.bidco.api_rest.exception.AuthenticationFailedException;
+import com.bidco.api_rest.exception.ContrasenaActualIncorrectaException;
+import com.bidco.api_rest.exception.ForbiddenException;
 import com.bidco.api_rest.mapper.TrabajadorMapper;
 import com.bidco.api_rest.model.Trabajador;
 import com.bidco.api_rest.repository.TrabajadorRepository;
@@ -51,7 +54,7 @@ class TrabajadorServiceImplTest {
     @Test
     void loginCorrectoDevuelveToken() {
         when(trabajadorRepository.findByNombreUsuario("ana")).thenReturn(Optional.of(trabajador(true)));
-        when(jwtUtil.generateToken("7", "EXPERT")).thenReturn("token");
+        when(jwtUtil.generateToken("7", "EXPERT", 0)).thenReturn("token");
 
         assertEquals("token", service.login(login(clave, true)));
     }
@@ -79,5 +82,45 @@ class TrabajadorServiceImplTest {
         when(trabajadorRepository.findByNombreUsuario("ana")).thenReturn(Optional.of(trabajador(false)));
 
         assertThrows(AuthenticationFailedException.class, () -> service.login(login(clave, true)));
+    }
+
+    @Test
+    void cambiarLaContrasenaExigeLaActual() {
+        Trabajador cuenta = trabajador(true);
+        when(trabajadorRepository.findById(7L)).thenReturn(Optional.of(cuenta));
+        TrabajadorUpdateDTO datos = new TrabajadorUpdateDTO("ana@example.com", "q".repeat(12), "n".repeat(12));
+
+        assertThrows(ContrasenaActualIncorrectaException.class, () -> service.actualizarTrabajador(7L, datos));
+
+        verify(trabajadorRepository, never()).save(any());
+        assertEquals(0, cuenta.getTokenVersion());
+    }
+
+    @Test
+    void cambiarLaContrasenaCierraLasSesionesAnteriores() {
+        Trabajador cuenta = trabajador(true);
+        when(trabajadorRepository.findById(7L)).thenReturn(Optional.of(cuenta));
+
+        service.actualizarTrabajador(7L, new TrabajadorUpdateDTO("ana@example.com", clave, "n".repeat(12)));
+
+        assertEquals(1, cuenta.getTokenVersion());
+        assertTrue(new BCryptPasswordEncoder().matches("n".repeat(12), cuenta.getContraseña()));
+    }
+
+    @Test
+    void cambiarSoloElCorreoConservaLaSesion() {
+        Trabajador cuenta = trabajador(true);
+        when(trabajadorRepository.findById(7L)).thenReturn(Optional.of(cuenta));
+
+        service.actualizarTrabajador(7L, new TrabajadorUpdateDTO("nuevo@example.com", clave, null));
+
+        assertEquals("nuevo@example.com", cuenta.getCorreoElectronico());
+        assertEquals(0, cuenta.getTokenVersion());
+    }
+
+    @Test
+    void unTrabajadorNoVeLosDatosDeOtro() {
+        assertThrows(ForbiddenException.class, () -> service.buscarTrabajadorPorId(8L, 7L));
+        verifyNoInteractions(trabajadorRepository);
     }
 }

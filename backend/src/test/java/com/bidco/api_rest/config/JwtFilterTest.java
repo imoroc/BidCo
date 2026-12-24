@@ -1,5 +1,6 @@
 package com.bidco.api_rest.config;
 
+import com.bidco.api_rest.repository.TrabajadorRepository;
 import com.bidco.api_rest.repository.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,11 +27,14 @@ class JwtFilterTest {
 
     private final JwtUtil jwtUtil = new JwtUtil("k".repeat(40), 3_600_000L);
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
-    private final JwtFilter filter = new JwtFilter(jwtUtil, usuarios);
+    private final TrabajadorRepository trabajadores = mock(TrabajadorRepository.class);
+    private final JwtFilter filter = new JwtFilter(jwtUtil, usuarios, trabajadores);
 
     @BeforeEach
     void cuentaSieteConVersionCero() {
         when(usuarios.findTokenVersionById(7L)).thenReturn(Optional.of(0));
+        when(trabajadores.findTokenVersion(7L, false)).thenReturn(Optional.of(0));
+        when(trabajadores.findTokenVersion(7L, true)).thenReturn(Optional.of(0));
     }
 
     private int ejecutar(String metodo, String ruta, String rol, MockHttpSession sesion, String csrf) throws Exception {
@@ -196,5 +200,29 @@ class JwtFilterTest {
         filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
 
         verify(usuarios, never()).findTokenVersionById(7L);
+    }
+
+    private int comoExperto(String token) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/trabajadores/7");
+        request.addHeader("Authorization", "Bearer " + token);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        return chain.getRequest() != null ? PASA : response.getStatus();
+    }
+
+    @Test
+    void cambiarLaContrasenaDeUnExpertoRevocaSusTokens() throws Exception {
+        when(trabajadores.findTokenVersion(7L, true)).thenReturn(Optional.of(1));
+
+        assertEquals(401, comoExperto(jwtUtil.generateToken("7", "EXPERT", 0)));
+        assertEquals(PASA, comoExperto(jwtUtil.generateToken("7", "EXPERT", 1)));
+    }
+
+    @Test
+    void unExpertoQueYaNoLoEsPierdeElAcceso() throws Exception {
+        when(trabajadores.findTokenVersion(7L, true)).thenReturn(Optional.empty());
+
+        assertEquals(401, comoExperto(jwtUtil.generateToken("7", "EXPERT", 0)));
     }
 }

@@ -64,7 +64,8 @@ CREATE TABLE trabajador (
     nombre_usuario VARCHAR(255) NOT NULL UNIQUE,
     correo_electronico VARCHAR(255) NOT NULL UNIQUE,
     password VARCHAR(255) NOT NULL,
-    rol_trabajador BOOLEAN NOT NULL DEFAULT TRUE -- TRUE=Moderador, FALSE=Admin
+    rol_trabajador BOOLEAN NOT NULL DEFAULT TRUE, -- TRUE=Moderador, FALSE=Admin
+    token_version INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE subasta (
