@@ -12,7 +12,7 @@ import { FooterComponent } from '../footer/footer.component';
   encapsulation: ViewEncapsulation.None,
   template: `
     <app-header></app-header>
-    <main class="pagina-info">
+    <main id="contenido" class="pagina-info">
       <article class="pagina-info-contenido">
         <h1>{{ titulo }}</h1>
         @if (actualizacion) {

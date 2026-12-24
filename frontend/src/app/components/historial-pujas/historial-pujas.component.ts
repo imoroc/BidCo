@@ -11,7 +11,7 @@ import { ProductoService, PujaHistorialDto } from '../../services/product.servic
   imports: [CurrencyPipe, DatePipe],
   template: `
     <section class="historial" aria-labelledby="historial-titulo">
-      <h3 id="historial-titulo">Historial de pujas</h3>
+      <h2 id="historial-titulo">Historial de pujas</h2>
       @if (errorCarga) {
         <p class="historial-nota" role="status">No se ha podido cargar el historial.</p>
       } @else if (cargado && pujas.length === 0) {
@@ -36,7 +36,7 @@ import { ProductoService, PujaHistorialDto } from '../../services/product.servic
       margin-top: var(--espacio-5);
     }
 
-    .historial h3 {
+    .historial h2 {
       margin-bottom: var(--espacio-3);
       color: var(--color-texto-fuerte);
     }
