@@ -1,10 +1,12 @@
 package com.bidco.api_rest.controller;
 
+import com.bidco.api_rest.config.JwtFilter;
 import com.bidco.api_rest.config.LoginRateLimiter;
 import com.bidco.api_rest.dto.admin.AdminLoginDTO;
 import com.bidco.api_rest.dto.admin.SorteoCreateDTO;
 import com.bidco.api_rest.exception.AuthenticationFailedException;
 import com.bidco.api_rest.exception.GlobalExceptionHandler;
+import com.bidco.api_rest.model.Trabajador;
 import com.bidco.api_rest.service.contract.AdminService;
 import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -25,14 +28,16 @@ import java.time.ZoneOffset;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -56,11 +61,18 @@ class AdminControllerTest {
     @BeforeEach
     void preparar() {
         adminService = mock(AdminService.class);
+        when(adminService.login(any())).thenReturn(administrador());
         LoginRateLimiter limitador = new LoginRateLimiter(
                 Clock.fixed(Instant.parse("2026-11-11T10:00:00Z"), ZoneOffset.UTC));
         mvc = MockMvcBuilders.standaloneSetup(new AdminController(adminService, limitador))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
+    }
+
+    private static Trabajador administrador() {
+        Trabajador admin = new Trabajador();
+        admin.setTrabajadorID(3L);
+        return admin;
     }
 
     private String cuerpoLogin(String usuario, String clave) {
@@ -77,45 +89,56 @@ class AdminControllerTest {
     // ---- Login ----
 
     @Test
-    void loginCorrectoDevuelve200YPasaLaSesionAlServicio() throws Exception {
+    void loginCorrectoDevuelve200YPasaLasCredencialesAlServicio() throws Exception {
         MockHttpSession sesion = new MockHttpSession();
 
         mvc.perform(peticionLogin(cuerpoLogin("admin", contrasena), sesion)).andExpect(status().isOk());
 
         ArgumentCaptor<AdminLoginDTO> dto = ArgumentCaptor.forClass(AdminLoginDTO.class);
-        verify(adminService).login(dto.capture(), any(HttpSession.class));
+        verify(adminService).login(dto.capture());
         assertEquals("admin", dto.getValue().getUsername());
         assertEquals(contrasena, dto.getValue().getPassword());
     }
 
     @Test
-    void loginCorrectoCambiaElIdentificadorDeSesion() throws Exception {
-        MockHttpSession sesion = new MockHttpSession();
-        String antes = sesion.getId();
+    void loginCorrectoEstrenaSesion() throws Exception {
+        MockHttpSession fijada = new MockHttpSession();
 
-        mvc.perform(peticionLogin(cuerpoLogin("admin", contrasena), sesion)).andExpect(status().isOk());
+        HttpSession nueva = mvc.perform(peticionLogin(cuerpoLogin("admin", contrasena), fijada))
+                .andExpect(status().isOk()).andReturn().getRequest().getSession(false);
 
-        assertNotEquals(antes, sesion.getId());
+        assertTrue(fijada.isInvalid());
+        assertNotEquals(fijada.getId(), nueva.getId());
+        assertEquals(3L, nueva.getAttribute(JwtFilter.SESION_ADMIN_ID));
+        assertEquals(0, nueva.getAttribute(JwtFilter.SESION_ADMIN_VERSION));
     }
 
     @Test
-    void loginIncorrectoDevuelve401YNoCambiaLaSesion() throws Exception {
-        doThrow(new AuthenticationFailedException("Credenciales incorrectas"))
-                .when(adminService).login(any(), any());
-        MockHttpSession sesion = new MockHttpSession();
-        String antes = sesion.getId();
+    void loginIncorrectoDevuelve401YNoCreaSesion() throws Exception {
+        doThrow(new AuthenticationFailedException("Credenciales incorrectas")).when(adminService).login(any());
 
-        mvc.perform(peticionLogin(cuerpoLogin("admin", contrasena), sesion))
+        MvcResult resultado = mvc.perform(post("/api/admin/login")
+                        .contentType(MediaType.APPLICATION_JSON).content(cuerpoLogin("admin", contrasena)))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value("Credenciales incorrectas"));
+                .andExpect(jsonPath("$.message").value("Credenciales incorrectas"))
+                .andReturn();
 
-        assertEquals(antes, sesion.getId());
+        assertNull(resultado.getRequest().getSession(false));
+    }
+
+    @Test
+    void cerrarSesionLaInvalidaEnElServidor() throws Exception {
+        MockHttpSession sesion = new MockHttpSession();
+
+        mvc.perform(post("/api/admin/logout").session(sesion)).andExpect(status().isNoContent());
+
+        assertTrue(sesion.isInvalid());
     }
 
     @Test
     void loginSeBloqueaTrasDemasiadosFallos() throws Exception {
         doThrow(new AuthenticationFailedException("Credenciales incorrectas"))
-                .when(adminService).login(any(), any());
+                .when(adminService).login(any());
 
         for (int i = 0; i < FALLOS_MAXIMOS; i++) {
             mvc.perform(peticionLogin(cuerpoLogin("admin", contrasena), new MockHttpSession()))
@@ -124,19 +147,19 @@ class AdminControllerTest {
         mvc.perform(peticionLogin(cuerpoLogin("admin", contrasena), new MockHttpSession()))
                 .andExpect(status().isTooManyRequests());
 
-        verify(adminService, times(FALLOS_MAXIMOS)).login(any(), any());
+        verify(adminService, times(FALLOS_MAXIMOS)).login(any());
     }
 
     @Test
     void elBloqueoDeUnUsuarioNoAfectaAOtro() throws Exception {
         doThrow(new AuthenticationFailedException("Credenciales incorrectas"))
-                .when(adminService).login(any(), any());
+                .when(adminService).login(any());
         for (int i = 0; i < FALLOS_MAXIMOS; i++) {
             mvc.perform(peticionLogin(cuerpoLogin("admin", contrasena), new MockHttpSession()))
                     .andExpect(status().isUnauthorized());
         }
 
-        doNothing().when(adminService).login(any(), any());
+        doReturn(administrador()).when(adminService).login(any());
         mvc.perform(peticionLogin(cuerpoLogin("otro", contrasena), new MockHttpSession()))
                 .andExpect(status().isOk());
     }
@@ -144,18 +167,18 @@ class AdminControllerTest {
     @Test
     void unAciertoReiniciaElContadorDeFallos() throws Exception {
         doThrow(new AuthenticationFailedException("Credenciales incorrectas"))
-                .when(adminService).login(any(), any());
+                .when(adminService).login(any());
         for (int i = 0; i < FALLOS_MAXIMOS - 1; i++) {
             mvc.perform(peticionLogin(cuerpoLogin("admin", contrasena), new MockHttpSession()))
                     .andExpect(status().isUnauthorized());
         }
 
-        doNothing().when(adminService).login(any(), any());
+        doReturn(administrador()).when(adminService).login(any());
         mvc.perform(peticionLogin(cuerpoLogin("admin", contrasena), new MockHttpSession()))
                 .andExpect(status().isOk());
 
         doThrow(new AuthenticationFailedException("Credenciales incorrectas"))
-                .when(adminService).login(any(), any());
+                .when(adminService).login(any());
         for (int i = 0; i < FALLOS_MAXIMOS - 1; i++) {
             mvc.perform(peticionLogin(cuerpoLogin("admin", contrasena), new MockHttpSession()))
                     .andExpect(status().isUnauthorized());

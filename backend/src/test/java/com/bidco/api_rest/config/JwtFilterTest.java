@@ -34,6 +34,7 @@ class JwtFilterTest {
     void cuentaSieteConVersionCero() {
         when(usuarios.findTokenVersionById(7L)).thenReturn(Optional.of(0));
         when(trabajadores.findTokenVersion(7L, false)).thenReturn(Optional.of(0));
+        when(trabajadores.findTokenVersion(1L, false)).thenReturn(Optional.of(0));
         when(trabajadores.findTokenVersion(7L, true)).thenReturn(Optional.of(0));
     }
 
@@ -224,5 +225,26 @@ class JwtFilterTest {
         when(trabajadores.findTokenVersion(7L, true)).thenReturn(Optional.empty());
 
         assertEquals(401, comoExperto(jwtUtil.generateToken("7", "EXPERT", 0)));
+    }
+
+    @Test
+    void laSesionDeUnExpertoNoAbreElAreaDeAdministracion() throws Exception {
+        MockHttpSession deExperto = new MockHttpSession();
+        deExperto.setAttribute(JwtFilter.SESION_ADMIN_ID, 9L);
+        when(trabajadores.findTokenVersion(9L, false)).thenReturn(Optional.empty());
+        when(trabajadores.findTokenVersion(9L, true)).thenReturn(Optional.of(0));
+
+        assertEquals(403, ejecutar("POST", "/api/trabajadores", NONE, deExperto, "BidCo"));
+        assertEquals(401, ejecutar("POST", "/api/admin/sorteos", NONE, deExperto, "BidCo"));
+    }
+
+    @Test
+    void cambiarLaContrasenaCierraLasSesionesDeAdministracion() throws Exception {
+        MockHttpSession antigua = new MockHttpSession();
+        antigua.setAttribute(JwtFilter.SESION_ADMIN_ID, 1L);
+        antigua.setAttribute(JwtFilter.SESION_ADMIN_VERSION, 0);
+        when(trabajadores.findTokenVersion(1L, false)).thenReturn(Optional.of(1));
+
+        assertEquals(401, ejecutar("POST", "/api/admin/sorteos", NONE, antigua, "BidCo"));
     }
 }

@@ -26,6 +26,8 @@ public class JwtFilter extends OncePerRequestFilter {
      */
     public static final String ADMIN_CSRF_HEADER = "X-Requested-With";
     private static final String ADMIN_CSRF_VALUE = "BidCo";
+    public static final String SESION_ADMIN_ID = "adminId";
+    public static final String SESION_ADMIN_VERSION = "adminVersion";
 
     private static final String ROL_USUARIO = "USER";
     private static final String ROL_TRABAJADOR = "WORKER";
@@ -235,9 +237,16 @@ public class JwtFilter extends OncePerRequestFilter {
         return ADMIN_CSRF_VALUE.equals(request.getHeader(ADMIN_CSRF_HEADER));
     }
 
+    /**
+     * La sesión se contrasta con la cuenta en cada petición: solo vale si sigue siendo de administración (nunca de
+     * experto) y no ha cambiado de contraseña desde que se abrió.
+     */
     private boolean hasAdminSession(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
-        return session != null && session.getAttribute("adminId") != null;
+        return session != null
+                && session.getAttribute(SESION_ADMIN_ID) instanceof Long adminId
+                && esVersionVigente(trabajadorRepository.findTokenVersion(adminId, false),
+                        (Integer) session.getAttribute(SESION_ADMIN_VERSION));
     }
 
     private void sendError(HttpServletResponse response, int status, String message) throws IOException {

@@ -3,7 +3,9 @@ package com.bidco.api_rest.controller;
 import com.bidco.api_rest.dto.admin.SorteoCreateDTO;
 import com.bidco.api_rest.dto.admin.AdminLoginDTO;
 import com.bidco.api_rest.dto.admin.RetirarSubastaDTO;
+import com.bidco.api_rest.model.Trabajador;
 import com.bidco.api_rest.service.contract.AdminService;
+import com.bidco.api_rest.config.JwtFilter;
 import com.bidco.api_rest.config.LoginRateLimiter;
 import com.bidco.api_rest.exception.AuthenticationFailedException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,21 +30,38 @@ public class AdminController {
     @PostMapping("/login")
     public ResponseEntity<Void> login(
             @Valid @RequestBody AdminLoginDTO dto,
-            HttpServletRequest request,
-            HttpSession session
+            HttpServletRequest request
     ) {
         String key = loginRateLimiter.key("admin", dto.getUsername(), request.getRemoteAddr());
         loginRateLimiter.assertAllowed(key);
+        final Trabajador admin;
         try {
-            adminService.login(dto, session);
+            admin = adminService.login(dto);
         } catch (AuthenticationFailedException exception) {
             loginRateLimiter.recordFailure(key);
             throw exception;
         }
         loginRateLimiter.reset(key);
-        // Nuevo identificador de sesión tras autenticarse (evita la fijación de sesión).
-        request.changeSessionId();
+        // La sesión se crea solo tras autenticarse (cada una es una fila en la base de datos) y siempre desde
+        // cero, para que no se pueda fijar de antemano su identificador.
+        cerrarSesion(request);
+        HttpSession session = request.getSession(true);
+        session.setAttribute(JwtFilter.SESION_ADMIN_ID, admin.getTrabajadorID());
+        session.setAttribute(JwtFilter.SESION_ADMIN_VERSION, admin.getTokenVersion());
         return ResponseEntity.ok().build();
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(HttpServletRequest request) {
+        cerrarSesion(request);
+        return ResponseEntity.noContent().build();
+    }
+
+    private static void cerrarSesion(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
     }
 
     @PostMapping("/subastas/{id}/retirar")

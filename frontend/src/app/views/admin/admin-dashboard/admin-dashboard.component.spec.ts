@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -23,5 +23,14 @@ describe('AdminDashboardComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('cierra la sesión también en el servidor', () => {
+    component.cerrarSesion();
+
+    const peticion = TestBed.inject(HttpTestingController)
+      .expectOne(r => r.method === 'POST' && r.url.endsWith('/admin/logout'));
+    expect(peticion.request.withCredentials).toBeTrue();
+    expect(peticion.request.headers.get('X-Requested-With')).toBe('BidCo');
   });
 });

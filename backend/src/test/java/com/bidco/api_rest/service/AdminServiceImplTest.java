@@ -53,30 +53,27 @@ class AdminServiceImplTest {
     }
 
     @Test
-    void loginCorrectoGuardaElAdministradorEnLaSesion() {
+    void loginCorrectoDevuelveLaCuentaDeAdministracion() {
         when(trabajadorRepository.findByNombreUsuario("admin")).thenReturn(Optional.of(trabajador(false)));
 
-        service.login(credenciales(clave, false), session);
-
-        verify(session).setAttribute("adminId", 3L);
+        assertEquals(3L, service.login(credenciales(clave, false)).getTrabajadorID());
     }
 
     @Test
-    void loginConRolDistintoDelRealFalla() {
-        when(trabajadorRepository.findByNombreUsuario("admin")).thenReturn(Optional.of(trabajador(false)));
+    void unExpertoNoEntraEnAdministracionAunqueLoDeclare() {
+        when(trabajadorRepository.findByNombreUsuario("admin")).thenReturn(Optional.of(trabajador(true)));
 
-        assertThrows(AuthenticationFailedException.class, () -> service.login(credenciales(clave, true), session));
-        verifyNoInteractions(session);
+        assertThrows(AuthenticationFailedException.class, () -> service.login(credenciales(clave, true)));
+        assertThrows(AuthenticationFailedException.class, () -> service.login(credenciales(clave, false)));
     }
 
     @Test
     void loginConContraseñaIncorrectaFallaConElMismoMensaje() {
-        when(trabajadorRepository.findByNombreUsuario("admin")).thenReturn(Optional.of(trabajador(true)));
+        when(trabajadorRepository.findByNombreUsuario("admin")).thenReturn(Optional.of(trabajador(false)));
 
         AuthenticationFailedException e = assertThrows(AuthenticationFailedException.class,
-                () -> service.login(credenciales("b".repeat(12), true), session));
+                () -> service.login(credenciales("b".repeat(12), false)));
         assertEquals("Credenciales incorrectas", e.getMessage());
-        verifyNoInteractions(session);
     }
 
     @Test
@@ -84,15 +81,14 @@ class AdminServiceImplTest {
         when(trabajadorRepository.findByNombreUsuario("admin")).thenReturn(Optional.empty());
 
         AuthenticationFailedException e = assertThrows(AuthenticationFailedException.class,
-                () -> service.login(credenciales(clave, false), session));
+                () -> service.login(credenciales(clave, false)));
         assertEquals("Credenciales incorrectas", e.getMessage());
-        verifyNoInteractions(session);
     }
 
     @Test
     void loginSinDatosFalla() {
-        assertThrows(AuthenticationFailedException.class, () -> service.login(null, session));
-        assertThrows(AuthenticationFailedException.class, () -> service.login(credenciales(null, false), session));
+        assertThrows(AuthenticationFailedException.class, () -> service.login(null));
+        assertThrows(AuthenticationFailedException.class, () -> service.login(credenciales(null, false)));
     }
 
     @Test
