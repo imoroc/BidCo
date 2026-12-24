@@ -17,7 +17,7 @@
 .header-right { display: flex; align-items: center; flex-shrink: 0; }
 .header-left { gap: var(--espacio-5); }
 .header-right { gap: var(--espacio-4); }
-.header-center { display: flex; flex: 1; justify-content: center; max-width: 680px; }
+.header-center { display: flex; flex: 1; min-width: 0; justify-content: center; max-width: 680px; }
 
 .header-brand { display: flex; align-items: center; gap: var(--espacio-3); }
 .logo-link { display: flex; align-items: center; }
@@ -156,5 +156,5 @@
 
 @media (max-width: 600px) {
   .brand-text { display: none; }
-  .header-right { gap: var(--espacio-2); }
+  .header-right .btn-primary { padding: 0 var(--espacio-3); font-size: var(--texto-sm); }
 }
