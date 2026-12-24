@@ -2,13 +2,18 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
+import { CampoDirective, ErrorCampoComponent } from '../../../components/error-campo/error-campo.component';
+import { ContrasenaNuevaDirective, NombreUsuarioDirective } from '../../../directives/credenciales.directive';
 import { AdminService, ExpertDTO } from '../../../services/admin.service';
+import { AYUDA_CONTRASENA, AYUDA_USUARIO } from '../../../utils/credenciales';
+import { EnvioUnico } from '../../../utils/envio';
+import { mensajeDeError } from '../../../utils/errores-api';
 
 @Component({
   selector: 'app-admin-expert',
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, CampoDirective, ErrorCampoComponent, ContrasenaNuevaDirective, NombreUsuarioDirective],
   templateUrl: './admin-expert.component.html',
   styleUrls: ['./admin-expert.component.css']
 })
@@ -20,6 +25,9 @@ export class AdminExpertComponent {
     contrasena:        '',
     experto:          true
   };
+  readonly ayudaUsuario = AYUDA_USUARIO;
+  readonly ayudaContrasena = AYUDA_CONTRASENA;
+  readonly envio = new EnvioUnico();
   formularioInvalido = false;
   message: string = '';
   error = '';
@@ -32,18 +40,19 @@ export class AdminExpertComponent {
     this.error = '';
 
     if (!form.valid) {
+        form.control?.markAllAsTouched();
         this.formularioInvalido = true;
         return;
     }
     // Llamada al servicio para registrar un experto
-    this.adminSvc.createExpert(this.expert).subscribe({
+    this.envio.enviar(() => this.adminSvc.createExpert(this.expert), {
       next: () => {
         this.message = 'Experto registrado correctamente';
-        // Opcional: limpiar el formulario
         this.expert = { nombreUsuario: '', correoElectronico: '', contrasena: '', experto: true };
+        form.resetForm?.(this.expert);
       },
       error: (err) => {
-        this.error = err.error?.message || 'No se ha podido registrar al experto.';
+        this.error = mensajeDeError(err, 'No se ha podido registrar al experto.');
       }
     });
   }

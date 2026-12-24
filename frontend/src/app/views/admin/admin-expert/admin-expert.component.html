@@ -7,24 +7,28 @@
   <form class="form-body" #form="ngForm" (ngSubmit)="submit(form)">
     <div class="input-group">
       <label for="exp-user">Nombre de Usuario</label>
-      <input id="exp-user" type="text" [(ngModel)]="expert.nombreUsuario" name="nombreUsuario" required />
+      <input id="exp-user" type="text" [(ngModel)]="expert.nombreUsuario" name="nombreUsuario" required maxlength="50" autocomplete="off" appCampo appNombreUsuario #campoUsuario="ngModel" aria-describedby="nombreUsuario-ayuda nombreUsuario-error" />
+      <small id="nombreUsuario-ayuda">{{ ayudaUsuario }}</small>
+      <app-error-campo [campo]="campoUsuario"></app-error-campo>
     </div>
     
     <div class="input-group">
       <label for="exp-email">Correo Electrónico</label>
-      <input id="exp-email" type="email" [(ngModel)]="expert.correoElectronico" name="correoElectronico" required />
+      <input id="exp-email" type="email" [(ngModel)]="expert.correoElectronico" name="correoElectronico" required email maxlength="254" autocomplete="off" appCampo #campoCorreo="ngModel" aria-describedby="correoElectronico-error" />
+      <app-error-campo [campo]="campoCorreo"></app-error-campo>
     </div>
     
     <div class="input-group">
       <label for="exp-pass">Contraseña Temporal</label>
-      <input id="exp-pass" type="password" [(ngModel)]="expert.contrasena" name="contraseña" required minlength="10" maxlength="100" autocomplete="new-password" />
-      <small>Mínimo 10 caracteres.</small>
+      <input id="exp-pass" type="password" [(ngModel)]="expert.contrasena" name="contrasena" required autocomplete="new-password" appCampo appContrasenaNueva #campoContrasena="ngModel" aria-describedby="contrasena-ayuda contrasena-error" />
+      <small id="contrasena-ayuda">{{ ayudaContrasena }}</small>
+      <app-error-campo [campo]="campoContrasena"></app-error-campo>
     </div>
     
-    @if (message) { <div class="alert-success">{{ message }}</div> }
+    @if (message) { <div class="alert-success" role="status">{{ message }}</div> }
     @if (error) { <div class="alert-error" role="alert">{{ error }}</div> }
-    @if (formularioInvalido) { <div class="alert-error">Faltan datos o son inválidos. Revisa el formulario.</div> }
+    @if (formularioInvalido) { <div class="alert-error" role="alert">Faltan datos o son inválidos. Revisa el formulario.</div> }
     
-    <button class="btn-admin" type="submit">Registrar Experto</button>
+    <button class="btn-admin" type="submit" [disabled]="envio.enCurso()">{{ envio.enCurso() ? 'Registrando…' : 'Registrar Experto' }}</button>
   </form>
 </section>
