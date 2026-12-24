@@ -354,4 +354,26 @@ class UsuarioServiceImplTest {
 
         assertEquals("token-v2", service.login(login));
     }
+
+    @Test
+    void elLoginNoDistingueUnaCuentaInexistenteDeUnaContrasenaErronea() {
+        String clave = "c".repeat(12);
+        Usuario usuario = new Usuario();
+        usuario.setUsuarioID(1L);
+        usuario.setContrasena(new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode(clave));
+        when(usuarioRepository.findByNombreUsuario("ana")).thenReturn(Optional.of(usuario));
+        com.bidco.api_rest.dto.usuario.LoginDTO existente = new com.bidco.api_rest.dto.usuario.LoginDTO();
+        existente.setIdentificador("ana");
+        existente.setContrasena("d".repeat(12));
+        com.bidco.api_rest.dto.usuario.LoginDTO inexistente = new com.bidco.api_rest.dto.usuario.LoginDTO();
+        inexistente.setIdentificador("nadie");
+        inexistente.setContrasena(clave);
+
+        String erronea = assertThrows(com.bidco.api_rest.exception.AuthenticationFailedException.class,
+                () -> service.login(existente)).getMessage();
+        String sinCuenta = assertThrows(com.bidco.api_rest.exception.AuthenticationFailedException.class,
+                () -> service.login(inexistente)).getMessage();
+
+        assertEquals(erronea, sinCuenta);
+    }
 }
