@@ -400,7 +400,7 @@ BidCo/
 
 | Síntoma | Causa y solución |
 |---|---|
-| El navegador bloquea las peticiones por CORS | El origen del frontend no está permitido. Añádelo a `CORS_ALLOWED_ORIGINS` (o un patrón a `CORS_ALLOWED_ORIGIN_PATTERNS`). |
+| El navegador bloquea las peticiones por CORS | El origen del frontend no está permitido. Añádelo a `CORS_ALLOWED_ORIGINS` (o la URL exacta del preview, si quieres probarlo contra esa API). |
 | El backend no arranca: `JWT_SECRET debe contener al menos 32 bytes` | El secreto es demasiado corto o falta. Genera uno con `openssl rand -base64 48`. |
 | El script SQL falla por `pgcrypto` | La base necesita permiso para `CREATE EXTENSION pgcrypto`. |
 | `Port 8080 was already in use` o `4200` ocupado | Cierra el proceso que usa el puerto o cambia el puerto con `server.port` / `ng serve --port`. |
