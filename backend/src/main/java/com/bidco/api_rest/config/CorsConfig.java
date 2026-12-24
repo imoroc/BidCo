@@ -26,14 +26,25 @@ public class CorsConfig {
     @Value("${app.cors.allowed-origins}")
     private String[] allowedOrigins;
 
+    @Value("${RENDER:false}")
+    private boolean enRender;
+
     /** Patrones adicionales (p. ej. los previews de Vercel, cuyo dominio cambia en cada despliegue). */
     @Value("${app.cors.allowed-origin-patterns:}")
     private String[] allowedOriginPatterns;
 
+    /** En producción se descartan los orígenes locales: son para desarrollo y vienen en el valor por defecto. */
+    static List<String> origenes(String[] configurados, boolean enRender) {
+        return Arrays.stream(configurados)
+                .map(String::trim)
+                .filter(origen -> !enRender || !origen.startsWith("http://"))
+                .toList();
+    }
+
     @Bean
     public FilterRegistrationBean<CorsFilter> corsFilterRegistration() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(Arrays.asList(allowedOrigins));
+        config.setAllowedOrigins(origenes(allowedOrigins, enRender));
         config.setAllowedOriginPatterns(Arrays.asList(allowedOriginPatterns));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(List.of("Content-Type", "Authorization", "Accept", JwtFilter.ADMIN_CSRF_HEADER));
