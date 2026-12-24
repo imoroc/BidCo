@@ -7,7 +7,7 @@ import { userGuard } from './services/user.guard';
 const cargarProducto = () => import('./views/product/product.component').then(m => m.ProductComponent);
 
 export const routes: Routes = [
-  { path: '', redirectTo: '/auction', pathMatch: 'full' },
+  { path: '', pathMatch: 'full', title: 'BidCo · Subastas y sorteos', data: { descripcion: 'BidCo: subastas en directo, subastas a ciegas y sorteos con saldo virtual.' }, loadComponent: () => import('./views/inicio/inicio.component').then(m => m.InicioComponent) },
   { path: 'auction', title: 'Subastas · BidCo', data: { descripcion: 'Subastas normales de BidCo: puja por artículos de segunda mano y de colección y sigue la cuenta atrás.' }, loadComponent: () => import('./views/auction/auction.component').then(m => m.AuctionComponent) },
   { path: 'blind-auctions', title: 'Subastas a ciegas · BidCo', data: { descripcion: 'Subastas a ciegas de BidCo: envía tu puja sin ver las demás y gana quien más ofrezca al cierre.' }, loadComponent: () => import('./views/blind-auction/blind-auction.component').then(m => m.BlindAuctionComponent) },
   { path: 'raffle', title: 'Sorteos · BidCo', data: { descripcion: 'Sorteos de BidCo: participa con tus puntos y consigue premios al azar.' }, loadComponent: () => import('./views/raffle/raffle.component').then(m => m.RaffleComponent) },

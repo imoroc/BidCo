@@ -1,0 +1,38 @@
+.inicio {
+  display: grid;
+  gap: var(--espacio-7);
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--espacio-7) var(--espacio-5);
+}
+
+.portada { max-width: 640px; }
+.portada h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; color: var(--color-marca); }
+.portada p { margin: var(--espacio-4) 0 var(--espacio-5); font-size: var(--texto-lg); line-height: 1.5; color: var(--color-texto-medio); }
+
+.acciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espacio-4); }
+.enlace { display: inline-flex; align-items: center; min-height: var(--objetivo-tactil); font-weight: 600; color: var(--color-marca); }
+
+h2 { margin-bottom: var(--espacio-5); font-size: var(--texto-xl); color: var(--color-texto-fuerte); }
+
+.rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--espacio-5); }
+.tarjeta,
+.seccion { color: inherit; text-decoration: none; }
+
+/* Reserva el alto de una fila de tarjetas para que la página no salte al llegar el listado */
+.estado { min-height: 380px; color: var(--color-texto-suave); }
+
+.seccion {
+  padding: var(--espacio-5);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde-suave);
+  border-radius: var(--radio-lg);
+  transition: border-color var(--transicion);
+}
+
+.seccion:hover { border-color: var(--color-marca); }
+.seccion h3 { margin-bottom: var(--espacio-2); font-size: var(--texto-lg); color: var(--color-marca); }
+.seccion p { line-height: 1.5; color: var(--color-texto-medio); }
+
+.pasos { display: grid; gap: var(--espacio-3); margin-bottom: var(--espacio-4); padding-left: var(--espacio-5); line-height: 1.5; color: var(--color-texto-medio); }

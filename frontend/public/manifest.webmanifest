@@ -4,7 +4,7 @@
   "short_name": "BidCo",
   "description": "BidCo: plataforma de subastas normales y a ciegas y sorteos.",
   "lang": "es",
-  "start_url": "/auction",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f4f4f4",
