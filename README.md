@@ -126,7 +126,7 @@ stateDiagram-v2
 | Frontend | Angular 22.2, TypeScript 6.0, CSS, Chart.js 4 |
 | Backend | Java 25, Spring Boot 4.1 |
 | Persistencia | PostgreSQL, Spring Data JPA |
-| Seguridad | JWT (JJWT 0.13), BCrypt, CORS |
+| Seguridad | JWT (Nimbus JOSE+JWT), BCrypt, CORS |
 | Mapeo | MapStruct 1.6 |
 | Imágenes | Cloudinary |
 | Correo | Brevo (API HTTPS) |

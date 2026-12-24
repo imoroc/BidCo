@@ -63,7 +63,7 @@ updates:
           - "org.springframework:*"
       jwt:
         patterns:
-          - "io.jsonwebtoken:*"
+          - "com.nimbusds:*"
       cloudinary:
         patterns:
           - "com.cloudinary:*"

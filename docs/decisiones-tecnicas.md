@@ -105,11 +105,12 @@
 - Trabajadores y expertos usan el mismo mecanismo (`trabajador.token_version`, migración V8). La consulta exige además
   que la cuenta conserve el rol del token.
 
-## JWT comprimidos y cifrados
+## Biblioteca de JWT
 
-- JJWT 0.13 tiene un fallo sin versión corregida (CVE-2026-142242): al descomprimir un token cifrado no limita el
-  tamaño y puede agotar la memoria. La API solo emite tokens firmados y sin comprimir, así que `JwtUtil` rechaza antes
-  de procesarlos los que no tienen tres partes o son muy largos, y quita del lector los algoritmos de compresión.
+- Se usa Nimbus JOSE+JWT. JJWT 0.13 tiene un fallo sin versión corregida (CVE-2026-142242): al descomprimir un token
+  cifrado no limita el tamaño y puede agotar la memoria. No era aprovechable aquí, pero mantenía abierta la alerta.
+- `JwtUtil` solo lee tokens firmados, con el algoritmo HMAC que corresponde a la longitud de `JWT_SECRET` (HS256, HS384
+  o HS512). No se fía del que declara el token. El formato es el mismo, así que el cambio no cerró ninguna sesión.
 
 ## Sesión de administración persistente (Spring Session JDBC)
 

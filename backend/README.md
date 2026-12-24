@@ -6,7 +6,7 @@ API REST de BidCo (Spring Boot) con persistencia en PostgreSQL e imágenes en Cl
 
 - Java 25 y Spring Boot 4.1.
 - Spring Data JPA con PostgreSQL.
-- JWT con JJWT 0.13 y contraseñas con BCrypt (`spring-security-crypto`).
+- JWT con Nimbus JOSE+JWT y contraseñas con BCrypt (`spring-security-crypto`).
 - MapStruct 1.6 para los DTO.
 - Cloudinary (SDK 1.39) para las imágenes.
 - springdoc-openapi 3.2 (Swagger, desactivado por defecto).

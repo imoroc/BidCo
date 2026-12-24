@@ -2,7 +2,6 @@ package com.bidco.api_rest.config;
 
 import com.bidco.api_rest.repository.TrabajadorRepository;
 import com.bidco.api_rest.repository.UsuarioRepository;
-import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -116,16 +115,16 @@ public class JwtFilter extends OncePerRequestFilter {
             return;
         }
 
-        final Claims claims;
+        final JwtUtil.Identidad identidad;
         try {
-            claims = jwtUtil.getClaims(authHeader.substring(7));
-        } catch (Exception exception) {
+            identidad = jwtUtil.verificar(authHeader.substring(7));
+        } catch (JwtUtil.TokenNoValidoException exception) {
             sendError(response, HttpServletResponse.SC_UNAUTHORIZED, "Token inválido o caducado");
             return;
         }
 
-        String subject = claims.getSubject();
-        String role = claims.get("role", String.class);
+        String subject = identidad.sujeto();
+        String role = identidad.rol();
         if (subject == null || subject.isBlank() || role == null || role.isBlank()) {
             sendError(response, HttpServletResponse.SC_UNAUTHORIZED, "El token no contiene una identidad o rol válido");
             return;
@@ -147,7 +146,7 @@ public class JwtFilter extends OncePerRequestFilter {
 
         // Un token sin versión (anterior a esta comprobación) cuenta como versión 0. Si la cuenta ya no
         // existe, o su versión ha subido desde que se emitió el token, la sesión está revocada.
-        Integer versionDelToken = claims.get(JwtUtil.CLAIM_VERSION, Integer.class);
+        Integer versionDelToken = identidad.version();
         if (!esVersionVigente(versionActual(role, cuentaId), versionDelToken)) {
             sendError(response, HttpServletResponse.SC_UNAUTHORIZED, "La sesión ya no es válida. Inicia sesión de nuevo");
             return;
