@@ -71,7 +71,7 @@
 .input-wrapper input:focus { outline: none; border-color: var(--color-marca); box-shadow: 0 0 0 3px var(--color-marca-halo); }
 .input-wrapper input[aria-invalid='true'] { border-color: var(--color-error); }
 
-.pujas-rapidas { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--espacio-2); }
+.pujas-rapidas { min-width: 0; border: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--espacio-2); }
 .pujas-rapidas button {
   min-height: var(--objetivo-tactil);
   font: inherit;
