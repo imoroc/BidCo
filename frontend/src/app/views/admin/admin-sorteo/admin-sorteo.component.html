@@ -4,35 +4,35 @@
     <p>Rellena los detalles para lanzar un sorteo oficial de BidCo.</p>
   </div>
 
-  <form class="form-body" (ngSubmit)="submit()" enctype="multipart/form-data">
+  <form class="form-body" (ngSubmit)="submit(imagen)" novalidate>
     
     <div class="form-row">
       <div class="input-group span-2">
         <label for="sor-nombre">Nombre del Artículo</label>
-        <input id="sor-nombre" type="text" [(ngModel)]="sorteo.nombreArticulo" name="nombreArticulo" required />
+        <input id="sor-nombre" type="text" [(ngModel)]="sorteo.nombreArticulo" name="nombreArticulo" maxlength="255" autocomplete="off" required />
       </div>
     </div>
 
     <div class="input-group">
       <label for="sor-desc">Descripción Completa</label>
-      <textarea id="sor-desc" rows="4" [(ngModel)]="sorteo.descripcion" name="descripcion" required></textarea>
+      <textarea id="sor-desc" rows="4" [(ngModel)]="sorteo.descripcion" name="descripcion" maxlength="5000" required></textarea>
     </div>
 
     <div class="form-grid">
       <div class="input-group">
         <label for="sor-inicio">Fecha de Inicio</label>
-        <input id="sor-inicio" type="date" [(ngModel)]="sorteo.fechaInicio" name="fechaInicio" required />
+        <input id="sor-inicio" type="date" [(ngModel)]="sorteo.fechaInicio" name="fechaInicio" [min]="hoy" [max]="ultimoDia" required />
       </div>
       <div class="input-group">
         <label for="sor-fin">Fecha de Fin</label>
-        <input id="sor-fin" type="date" [(ngModel)]="sorteo.fechaFin" name="fechaFin" required />
+        <input id="sor-fin" type="date" [(ngModel)]="sorteo.fechaFin" name="fechaFin" [min]="sorteo.fechaInicio || hoy" [max]="ultimoDia" required />
       </div>
     </div>
 
     <div class="form-grid">
       <div class="input-group">
         <label for="sor-puntos">Coste en Puntos</label>
-        <input id="sor-puntos" type="number" [(ngModel)]="sorteo.puntosNecesarios" name="puntosNecesarios" required />
+        <input id="sor-puntos" type="number" [(ngModel)]="sorteo.puntosNecesarios" name="puntosNecesarios" min="1" step="1" inputmode="numeric" required />
       </div>
       <div class="input-group">
         <label for="categoria">Categoría</label>
@@ -50,13 +50,19 @@
 
     <div class="input-group">
       <label for="sor-img">Imagen del Producto</label>
-      <input id="sor-img" type="file" (change)="onFile($event)" class="file-input" />
+      <input id="sor-img" type="file" #imagen (change)="onFile($event)" class="file-input" accept="image/jpeg,image/png,image/webp" aria-describedby="sor-img-ayuda" />
+      <small id="sor-img-ayuda">JPG, PNG o WEBP. Máximo 8 MB.</small>
     </div>
 
-    @if (message) { <div class="alert-success">{{ message }}</div> }
+    @if (message) { <div class="alert-success" role="status">{{ message }}</div> }
+    @if (errores.length > 0) {
+      <div class="alert-error" role="alert">
+        @for (error of errores; track error) { <p>{{ error }}</p> }
+      </div>
+    }
 
     <div class="form-actions">
-      <button class="btn-admin" type="submit">Publicar Sorteo</button>
+      <button class="btn-admin" type="submit" [disabled]="envio.enCurso()">{{ envio.enCurso() ? 'Publicando…' : 'Publicar Sorteo' }}</button>
     </div>
   </form>
 </section>

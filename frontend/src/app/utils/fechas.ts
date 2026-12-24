@@ -68,10 +68,15 @@ export function hoyISO(ahora: Date = new Date(ahoraMs())): string {
     return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+/** Fecha de dentro de `dias` días como YYYY-MM-DD en la zona del servidor. */
+export function enDiasISO(dias: number, ahora: Date = new Date(ahoraMs())): string {
+    const [year, month, day] = hoyISO(ahora).split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1, day + dias)).toISOString().split('T')[0];
+}
+
 /** Fecha de mañana como YYYY-MM-DD en la zona del servidor. */
 export function mananaISO(ahora: Date = new Date(ahoraMs())): string {
-    const [year, month, day] = hoyISO(ahora).split('-').map(Number);
-    return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().split('T')[0];
+    return enDiasISO(1, ahora);
 }
 
 /** Diferencia, en ms, entre la hora de pared de la zona del servidor y UTC en ese instante. */
@@ -131,6 +136,20 @@ export function estaVencida(fechaFinal: string | null | undefined, ahora: number
 }
 
 const DIA_MS = 86_400_000;
+
+/** Margen, desde este momento, en el que el servidor admite el cierre de algo nuevo. */
+export interface Plazo { minimoMs: number; maximoDias: number; }
+export const PLAZO_SUBASTA: Plazo = { minimoMs: 3_600_000, maximoDias: 90 };
+export const PLAZO_SORTEO: Plazo = { minimoMs: 0, maximoDias: 365 };
+
+/** Por qué no vale un cierre: llega demasiado pronto o demasiado tarde. null si está dentro del plazo. */
+export function fueraDePlazo(cierre: string, plazo: Plazo, ahora: number = ahoraMs()): 'pronto' | 'tarde' | null {
+    const distancia = instanteCierreMs(cierre) - ahora;
+    if (distancia <= plazo.minimoMs) {
+        return 'pronto';
+    }
+    return distancia > plazo.maximoDias * DIA_MS ? 'tarde' : null;
+}
 
 /** Tiempo restante para leer de un vistazo: a más de cien días vista, las horas y los minutos solo estorban. */
 export function textoCuentaAtras(distanciaMs: number, conSegundos = false): string {
