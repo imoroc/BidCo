@@ -8,7 +8,7 @@ const CLAVES: Record<RolSesion, { token: string; perfil: string }> = {
   user: { token: 'authToken', perfil: 'authUser' },
   expert: { token: 'authTokenExpert', perfil: 'authExpert' }
 };
-const TODAS_LAS_CLAVES = Object.values(CLAVES).flatMap(({ token, perfil }) => [token, perfil]);
+const TODAS_LAS_CLAVES = new Set(Object.values(CLAVES).flatMap(({ token, perfil }) => [token, perfil]));
 
 /**
  * Único punto de acceso al almacenamiento de la sesión: ningún otro fichero debe leer ni escribir
@@ -19,7 +19,7 @@ export class SesionStore {
   /** Otra pestaña ha abierto, renovado o cerrado una sesión. El navegador no avisa de los cambios de esta. */
   readonly cambiosEnOtraPestana$: Observable<void> = fromEvent<StorageEvent>(window, 'storage').pipe(
     // La clave es null si se vacía el almacén entero.
-    filter(evento => evento.key === null || TODAS_LAS_CLAVES.includes(evento.key)),
+    filter(evento => evento.key === null || TODAS_LAS_CLAVES.has(evento.key)),
     map(() => undefined)
   );
 
