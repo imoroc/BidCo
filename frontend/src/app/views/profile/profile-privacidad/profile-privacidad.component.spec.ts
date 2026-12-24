@@ -26,6 +26,67 @@ describe('ProfilePrivacidadComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  describe('preferencias', () => {
+    const ajustes = { privacidadAnonimoPujas: true, privacidadEstadisticas: false, privacidadPerfilVisible: false };
+    const interruptores = () => [...fixture.nativeElement.querySelectorAll('input[role="switch"]')] as HTMLInputElement[];
+    let http: HttpTestingController;
+
+    beforeEach(() => {
+      http = TestBed.inject(HttpTestingController);
+      TestBed.inject(AuthService).currentUser.next({ usuarioID: 5 } as never);
+      component.cargarPrivacidad();
+    });
+
+    const cargar = async () => {
+      http.expectOne(r => r.method === 'GET').flush(ajustes);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+
+    it('no se pueden tocar ni guardar hasta conocer las reales', async () => {
+      fixture.detectChanges();
+      component.guardarPrivacidad();
+      http.expectNone(r => r.method === 'PUT');
+      expect(interruptores().length).toBe(0);
+
+      await cargar();
+      expect(interruptores().map(i => i.checked)).toEqual([true, false, false]);
+    });
+
+    it('si no se cargan lo explica y permite reintentar', async () => {
+      http.expectOne(r => r.method === 'GET').flush(null, { status: 500, statusText: 'Error' });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
+      expect(interruptores().length).toBe(0);
+
+      fixture.nativeElement.querySelector('.error-carga button').click();
+      await cargar();
+      expect(interruptores().length).toBe(3);
+    });
+
+    it('dos cambios seguidos se guardan en orden y, si uno falla, se enseña lo guardado', async () => {
+      await cargar();
+      const [anonimo, estadisticas] = interruptores();
+      anonimo.click();
+      estadisticas.click();
+
+      http.expectOne(r => r.method === 'PUT').flush({});
+      const segundo = http.expectOne(r => r.method === 'PUT');
+      expect(segundo.request.body).toEqual({ ...ajustes, privacidadAnonimoPujas: false, privacidadEstadisticas: true });
+      segundo.flush(null, { status: 500, statusText: 'Error' });
+
+      expect(component.privacidad).toEqual({ ...ajustes, privacidadAnonimoPujas: false });
+    });
+
+    it('la cuenta de demostración las ve pero no las cambia', async () => {
+      TestBed.inject(AuthService).currentUser.next({ usuarioID: 5, demo: true } as never);
+      await cargar();
+      expect(interruptores().every(i => i.matches(':disabled'))).toBeTrue();
+      expect(fixture.nativeElement.querySelector('.btn-peligro').disabled).toBeTrue();
+      expect(fixture.nativeElement.textContent).toContain('cuenta de demostración compartida');
+    });
+  });
+
   describe('eliminar cuenta', () => {
     const clave = 'x'.repeat(12);
     let http: HttpTestingController;
