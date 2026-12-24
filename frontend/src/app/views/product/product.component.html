@@ -12,6 +12,7 @@
         } @else {
           <h1>No se ha podido cargar el artículo</h1>
           <p>Comprueba tu conexión y vuelve a intentarlo en un momento.</p>
+          <button type="button" class="btn-secondary" (click)="reintentar()">Reintentar</button>
         }
         <a class="btn-primary" [routerLink]="isRaffle ? '/raffle' : '/auction'">{{ isRaffle ? 'Ver sorteos' : 'Ver subastas' }}</a>
       </section>
@@ -53,8 +54,11 @@
                 @if (isLoggedIn && finalizada) {
                   <div class="info-row winner-row">
                     <span class="info-label">Ganador oficial:</span>
-                    <span class="info-value">{{ (isRaffle ? ganadorSorteo : candidatoGanadorPuja) ?? 'Sin participantes' }}</span>
+                    <span class="info-value">{{ (isRaffle ? product.ganador : candidatoGanadorPuja) ?? 'Sin participantes' }}</span>
                   </div>
+                  @if (haGanado) {
+                    <p class="form-message form-message-exito" role="status">¡Has ganado!</p>
+                  }
                 }
                 
                 <div class="info-row time-row" [class.time-up]="finalizada">
@@ -90,8 +94,8 @@
                       }
                     </div>
                   }
-                  <button type="submit" class="btn-primary btn-large">
-                    {{ isRaffle ? 'Participar en Sorteo' : 'Realizar Puja' }}
+                  <button type="submit" class="btn-primary btn-large" [disabled]="envioPuja.enCurso()">
+                    {{ envioPuja.enCurso() ? 'Enviando…' : isRaffle ? 'Participar en Sorteo' : 'Realizar Puja' }}
                   </button>
                   @if (mensaje) {
                     <p
@@ -188,8 +192,8 @@
 
     <footer class="modal-actions">
       <button type="button" class="btn-ghost" (click)="closeExpertForm()">Cancelar</button>
-      <button type="submit" class="btn-primary">
-        {{ editandoComentario ? 'Guardar Cambios' : 'Publicar Valoración' }}
+      <button type="submit" class="btn-primary" [disabled]="envioValoracion.enCurso()">
+        {{ envioValoracion.enCurso() ? 'Guardando…' : editandoComentario ? 'Guardar Cambios' : 'Publicar Valoración' }}
       </button>
     </footer>
 

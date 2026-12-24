@@ -2,6 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, OnInit, Output, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
+import { Observable } from 'rxjs';
 import { HistorialPujasComponent } from '../historial-pujas/historial-pujas.component';
 import { ProductoService, SorteoResponseDto, SubastaResponseDto } from '../../services/product.service';
 import { SeoService } from '../../services/seo.service';
@@ -9,6 +10,7 @@ import { EstadoSubasta, SubastaDirectoService } from '../../services/subasta-dir
 import { cloudinaryLoader } from '../../utils/cloudinary-loader';
 import { jsonLdProducto, resumirDescripcion } from '../../utils/datos-estructurados';
 import { ZONA_HORARIA, cierreMs, estaVencida } from '../../utils/fechas';
+import { reintentarSiArranca } from '../../utils/reintentos';
 import { urlAbsoluta, urlCanonica } from '../../utils/seo';
 
 @Component({
@@ -48,7 +50,7 @@ export class ProductDetailsComponent implements OnInit {
 
         switch (this.tipo) {
             case 'subasta':
-                this.productoService.getSubastaPorId(productId).subscribe({
+                this.leer(this.productoService.getSubastaPorId(productId)).subscribe({
                     next: (product) => {
                         this.cargando = false;
                         this.productoSubasta = product;
@@ -69,7 +71,7 @@ export class ProductDetailsComponent implements OnInit {
                 });
                 break;
             case 'sorteo':
-                this.productoService.getSorteoPorId(productId).subscribe({
+                this.leer(this.productoService.getSorteoPorId(productId)).subscribe({
                     next: (product) => {
                         this.cargando = false;
                         this.productoSorteo = product;
@@ -78,6 +80,10 @@ export class ProductDetailsComponent implements OnInit {
                 });
                 break;
         }
+    }
+
+    private leer<T>(peticion: Observable<T>): Observable<T> {
+        return peticion.pipe(reintentarSiArranca(), takeUntilDestroyed(this.destroyRef));
     }
 
     /** Foto de la ficha a 1200 px como máximo (sin ampliar), en el formato y calidad que mejor admita el navegador. */

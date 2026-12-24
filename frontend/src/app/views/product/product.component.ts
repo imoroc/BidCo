@@ -2,6 +2,7 @@ import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnDestroy, OnInit, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 
 import { HeaderComponent } from '../../components/header/header.component';
@@ -10,12 +11,15 @@ import { ExpertCommentsComponent } from '../../components/expert-comments/expert
 import { FooterComponent } from "../../components/footer/footer.component";
 
 import { AuthService } from '../../services/auth.service';
-import { ProductoService, PujaCreateDTO, PujaResponseDTO, PujaSorteoCreateDTO } from '../../services/product.service';
-import { CommentService } from '../../services/comment.service';
+import { ProductoService, PujaCreateDTO, PujaSorteoCreateDTO } from '../../services/product.service';
+import { ComentarioCreateDTO, ComentarioResponseDTO, CommentService } from '../../services/comment.service';
 import { AuthExpertService } from '../../services/auth.expert.service';
 import { ahoraMs, cierreMs, hoyISO, textoCuentaAtras } from '../../utils/fechas';
 import { SesionActivaService } from '../../services/sesion-activa.service';
 import { EstadoSubasta } from '../../services/subasta-directo.service';
+import { EnvioUnico } from '../../utils/envio';
+import { mensajeDeError } from '../../utils/errores-api';
+import { reintentarSiArranca } from '../../utils/reintentos';
 
 @Component({
   selector: 'app-product',
@@ -44,24 +48,24 @@ export class ProductComponent implements OnInit, OnDestroy {
 
     user: any;
     isLoggedIn = false;
+    readonly envioPuja = new EnvioUnico();
     cantidadPuja: number | null = null;
     readonly incrementos = [5, 10, 25];
     mensaje: { tipo: 'error' | 'exito'; texto: string } | null = null;
     errorFormulario = '';
     // Diálogo nativo: el navegador atrapa el foco, cierra con Escape y devuelve el foco al abrirlo.
     private readonly modalExperto = viewChild<ElementRef<HTMLDialogElement>>('modalExperto');
+    /** Quien lleva la puja más alta, con el nombre ya enmascarado por el servidor. */
     candidatoGanadorPuja: string | null = null;
-    private liderId: number | null = null;
-    ganadorSorteo: string | null = null;
+    /** El usuario con sesión ha ganado esta subasta o este sorteo. */
+    haGanado = false;
 
     expert: any;
     isExpert = false;
-    comments: any[] = [];
-    isExpertComment = false;
+    comments: ComentarioResponseDTO[] = [];
     editandoComentario = false;
-    comentarioAEditar: any = null;
-    estimatedPrice = 0;
-    reviewText = '';
+    comentarioAEditar: ComentarioResponseDTO | null = null;
+    readonly envioValoracion = new EnvioUnico();
     comentarioEditado = { comment: '', estimated_price: 0 };
 
     constructor(
@@ -78,11 +82,25 @@ export class ProductComponent implements OnInit, OnDestroy {
         this.isRaffle = this.tipo === 'sorteo';
 
         this.seguirSesion();
+        this.cargarFicha();
+    }
+
+    reintentar() {
+        this.fallo = null;
+        this.cargarFicha();
+    }
+
+    private cargarFicha() {
         this.cargarProducto();
         if (this.tipo === 'subasta') {
             this.cargarComentarios();
             this.cargarPujaMaxima();
         }
+    }
+
+    /** Lectura que aguanta el arranque del servidor y se abandona al salir de la ficha. */
+    private leer<T>(peticion: Observable<T>): Observable<T> {
+        return peticion.pipe(reintentarSiArranca(), takeUntilDestroyed(this.destroyRef));
     }
 
     /** Importe que hay que superar: la puja más alta o, si aún no hay ninguna visible, el precio base. */
@@ -118,7 +136,11 @@ export class ProductComponent implements OnInit, OnDestroy {
             this.isLoggedIn = conectado;
             this.isExpert = esExperto;
         });
-        this.authService.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((user) => this.user = user);
+        this.authService.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((user) => {
+            const esOtro = user?.usuarioID !== this.user?.usuarioID;
+            this.user = user;
+            if (esOtro) this.comprobarSiHaGanado();
+        });
         this.expertAuthService.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((expert) => this.expert = expert);
     }
 
@@ -130,7 +152,7 @@ export class ProductComponent implements OnInit, OnDestroy {
         const peticion = this.isRaffle
             ? this.productoService.getSorteoPorId(this.productId)
             : this.productoService.getSubastaPorId(this.productId);
-        peticion.subscribe({
+        this.leer<any>(peticion).subscribe({
             next: (product) => {
                 const precioAnterior: number | undefined = this.product?.precioFinal;
                 this.product = product;
@@ -149,21 +171,15 @@ export class ProductComponent implements OnInit, OnDestroy {
     }
 
     private cargarComentarios() {
-        this.commentService.getComments(this.productId).subscribe({
+        this.leer(this.commentService.getComments(this.productId)).subscribe({
             next: (comments) => this.comments = comments ?? [],
             error: () => this.comments = []
         });
     }
 
     private cargarPujaMaxima() {
-        this.productoService.obtenerPujaMaximaPorSubasta(this.productId).subscribe({
-            next: (puja) => {
-                if (!puja?.pujadorID) return;
-                this.liderId = puja.pujadorID;
-                this.productoService.getPerfilPublicoPorId(puja.pujadorID).subscribe((profile) => {
-                    this.candidatoGanadorPuja = profile.privacidadAnonimoPujas ? 'Anónimo' : profile.nombreUsuario;
-                });
-            },
+        this.leer(this.productoService.obtenerPujaMaximaPorSubasta(this.productId)).subscribe({
+            next: (puja) => this.candidatoGanadorPuja = puja?.pujador ?? null,
             // Sin pujas o subasta a ciegas en curso: no hay candidato que mostrar.
             error: () => {},
         });
@@ -176,8 +192,8 @@ export class ProductComponent implements OnInit, OnDestroy {
         if (estado.precioFinal !== null && estado.precioFinal !== anterior) {
             this.product = { ...this.product, precioFinal: estado.precioFinal };
             this.anunciarCambioDePrecio(anterior, estado.precioFinal);
-            // A quien lideraba se le acaba de devolver el saldo retenido.
-            if (this.user && this.liderId === this.user.usuarioID) this.authService.refrescarUsuario();
+            // Si quien mira era quien lideraba, se le acaba de devolver el saldo retenido.
+            if (this.user) this.authService.refrescarPerfil();
             this.cargarPujaMaxima();
         }
         if (estado.fechaFinal !== null && cierreMs(estado.fechaFinal) !== cierreMs(this.product.fechaFinal)) {
@@ -188,7 +204,7 @@ export class ProductComponent implements OnInit, OnDestroy {
 
     private trasParticipar(texto: string) {
         this.cantidadPuja = null;
-        this.authService.refrescarUsuario();
+        this.authService.refrescarPerfil();
         this.cargarProducto();
         if (!this.isRaffle) this.cargarPujaMaxima();
         this.mostrarMensaje('exito', texto);
@@ -196,11 +212,6 @@ export class ProductComponent implements OnInit, OnDestroy {
 
     private mostrarMensaje(tipo: 'error' | 'exito', texto: string) {
         this.mensaje = { tipo, texto };
-    }
-
-    private textoDeError(err: any, porDefecto: string): string {
-        const texto = err?.error?.message;
-        return typeof texto === 'string' && texto.trim() ? texto : porDefecto;
     }
 
     anunciar(texto: string) {
@@ -255,10 +266,7 @@ export class ProductComponent implements OnInit, OnDestroy {
                 sorteoId: this.productId,
                 pujadorId: this.user.usuarioID
             };
-            this.productoService.crearPujaSorteo(nuevaPujaSorteo).subscribe({
-                next: () => this.trasParticipar('Has entrado en el sorteo correctamente.'),
-                error: (err) => this.mostrarMensaje('error', this.textoDeError(err, 'No se ha podido realizar la puja. Inténtalo de nuevo.'))
-            });
+            this.participar(() => this.productoService.crearPujaSorteo(nuevaPujaSorteo), 'Has entrado en el sorteo correctamente.');
         } else {
             const nuevaPuja: PujaCreateDTO = {
                 importe: this.cantidadPuja,
@@ -266,11 +274,16 @@ export class ProductComponent implements OnInit, OnDestroy {
                 subastaId: this.productId,
                 pujadorId: this.user.usuarioID
             };
-            this.productoService.crearPuja(nuevaPuja).subscribe({
-                next: () => this.trasParticipar('Tu puja se ha registrado correctamente.'),
-                error: (err) => this.mostrarMensaje('error', this.textoDeError(err, 'No se ha podido realizar la puja. Inténtalo de nuevo.'))
-            });
+            this.participar(() => this.productoService.crearPuja(nuevaPuja), 'Tu puja se ha registrado correctamente.');
         }
+    }
+
+    /** Dos envíos seguidos (doble clic, Intro repetido) serían dos pujas. */
+    private participar(peticion: () => Observable<unknown>, texto: string) {
+        this.envioPuja.enviar(peticion, {
+            next: () => this.trasParticipar(texto),
+            error: (err) => this.mostrarMensaje('error', mensajeDeError(err, 'No se ha podido realizar la puja. Inténtalo de nuevo.'))
+        });
     }
 
     setupCountdown(endDateString: string) {
@@ -301,7 +314,7 @@ export class ProductComponent implements OnInit, OnDestroy {
             this.cerrarCuentaAtras();
             return;
         }
-        this.productoService.getSubastaPorId(this.productId).subscribe({
+        this.productoService.getSubastaPorId(this.productId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: (subasta) => {
                 this.product = subasta;
                 if (cierreMs(subasta.fechaFinal) > ahoraMs()) {
@@ -325,36 +338,65 @@ export class ProductComponent implements OnInit, OnDestroy {
 
     /** Solo quien tiene sesión puede pedir el cierre; para las visitas lo hace el servidor cada minuto. */
     private get puedeCerrar(): boolean {
-        return this.product.ganador == null && this.isLoggedIn && !this.isExpert;
+        return !this.product.tieneGanador && this.isLoggedIn && !this.isExpert;
     }
 
     private cerrarSubasta() {
         if (!this.puedeCerrar) {
-            this.cargarPujaMaxima();
+            this.mostrarResultadoSubasta();
             return;
         }
-        this.productoService.finalizarSubasta(this.productId).subscribe({
-            next: () => {
-                this.authService.refrescarUsuario();
-                this.cargarPujaMaxima();
-                // En una subasta a ciegas el precio definitivo se conoce ahora.
-                this.productoService.getSubastaPorId(this.productId).subscribe((subasta) => this.product = subasta);
+        // Puede fallar porque el servidor, que cierra las vencidas cada minuto, se ha adelantado: el resultado es el mismo.
+        const alTerminar = () => {
+            this.authService.refrescarPerfil();
+            this.mostrarResultadoSubasta();
+            // En una subasta a ciegas el precio definitivo se conoce ahora.
+            this.actualizarCerrado(this.productoService.getSubastaPorId(this.productId));
+        };
+        this.productoService.finalizarSubasta(this.productId).pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({ next: alTerminar, error: alTerminar });
+    }
+
+    private mostrarResultadoSubasta() {
+        this.cargarPujaMaxima();
+        this.comprobarSiHaGanado();
+    }
+
+    private actualizarCerrado(peticion: Observable<any>) {
+        this.leer(peticion).subscribe({
+            next: (product) => {
+                this.product = product;
+                this.comprobarSiHaGanado();
             },
-            error: () => this.cargarPujaMaxima()
+            error: () => {
+                // Se queda lo que ya se mostraba.
+            }
         });
     }
 
     private cerrarSorteo() {
         if (!this.puedeCerrar) {
-            this.setGanadorSorteo();
+            this.comprobarSiHaGanado();
             return;
         }
-        this.productoService.finalizarSorteo(this.productId).subscribe({
+        this.productoService.finalizarSorteo(this.productId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: (sorteo) => {
                 this.product = sorteo;
-                this.setGanadorSorteo();
+                this.comprobarSiHaGanado();
             },
-            error: () => {}
+            error: () => this.actualizarCerrado(this.productoService.getSorteoPorId(this.productId))
+        });
+    }
+
+    /** El servidor no dice quién ha ganado (el nombre va enmascarado), pero sí qué ha ganado uno mismo. */
+    private comprobarSiHaGanado() {
+        this.haGanado = false;
+        if (!this.finalizada || !this.user || !this.product.tieneGanador) return;
+        this.leer(this.productoService.obtenerGanados(this.user.usuarioID)).subscribe({
+            next: ({ subastas, sorteos }) => this.haGanado = (this.isRaffle ? sorteos : subastas).includes(this.productId),
+            error: () => {
+                // Sin este dato la ficha sigue mostrando el nombre del ganador.
+            }
         });
     }
 
@@ -370,18 +412,11 @@ export class ProductComponent implements OnInit, OnDestroy {
         }
     }
 
-    setGanadorSorteo() {
-        if (this.product.ganador == null) return;
-        this.productoService.getPerfilPublicoPorId(this.product.ganador).subscribe((profile) => {
-            this.ganadorSorteo = profile.privacidadAnonimoPujas ? 'Anónimo' : profile.nombreUsuario;
-        });
-    }
-
     openExpertForm() {
         this.modalExperto()?.nativeElement.showModal();
     }
 
-    editExpertForm(comment: any) {
+    editExpertForm(comment: ComentarioResponseDTO) {
         this.editandoComentario = true;
         this.comentarioAEditar = comment;
         this.comentarioEditado = { comment: comment.comentario, estimated_price: comment.precioEstimado };
@@ -410,46 +445,34 @@ export class ProductComponent implements OnInit, OnDestroy {
     }
 
     submitReview() {
-        const productId = Number(this.route.snapshot.paramMap.get('id'));
-        const nuevoComentario = {
-            comentario: this.comentarioEditado.comment,
-            precioEstimado: this.comentarioEditado.estimated_price,
-            subastaID: productId,
-            trabajadorId: this.expert.trabajadorID
-        };
-
-        this.commentService.createComment(nuevoComentario).subscribe({
+        this.envioValoracion.enviar(() => this.commentService.createComment(this.valoracion()), {
             next: (res) => {
                 this.comments.push(res);
                 this.closeExpertForm();
             },
-            error: (err) => {
-                console.error('Error al crear comentario:', err);
-                this.errorFormulario = this.textoDeError(err, 'No se ha podido publicar la valoración. Inténtalo de nuevo.');
-            }
+            error: (err) => this.errorFormulario = mensajeDeError(err, 'No se ha podido publicar la valoración. Inténtalo de nuevo.')
         });
     }
 
     saveEdit(): void {
-        if (!this.editandoComentario) return;
-        const productId = Number(this.route.snapshot.paramMap.get('id'));
-        const updatedComentario = {
-            comentario: this.comentarioEditado.comment,
-            precioEstimado: this.comentarioEditado.estimated_price,
-            subastaID: productId,
-            trabajadorId: this.expert.trabajadorID
-        };
-
-        this.commentService.editComment(this.comentarioAEditar.comentarioID, updatedComentario).subscribe({
+        const comentario = this.comentarioAEditar;
+        if (!this.editandoComentario || !comentario) return;
+        this.envioValoracion.enviar(() => this.commentService.editComment(comentario.comentarioID, this.valoracion()), {
             next: () => {
                 this.closeExpertForm();
                 this.cargarComentarios();
             },
-            error: (err) => {
-                console.error('Error al editar comentario:', err);
-                this.errorFormulario = this.textoDeError(err, 'No se han podido guardar los cambios. Inténtalo de nuevo.');
-            }
+            error: (err) => this.errorFormulario = mensajeDeError(err, 'No se han podido guardar los cambios. Inténtalo de nuevo.')
         });
+    }
+
+    private valoracion(): ComentarioCreateDTO {
+        return {
+            comentario: this.comentarioEditado.comment,
+            precioEstimado: this.comentarioEditado.estimated_price,
+            subastaID: this.productId,
+            trabajadorId: this.expert.trabajadorID
+        };
     }
 
     cancelEdit(): void { this.closeExpertForm(); }
