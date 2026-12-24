@@ -139,8 +139,8 @@ class JwtFilterTest {
         MockHttpSession conSesion = new MockHttpSession();
         conSesion.setAttribute("adminId", 1L);
 
-        assertEquals(401, ejecutar("GET", "/api/admin/sorteos", NONE, null, null));
-        assertEquals(PASA, ejecutar("GET", "/api/admin/sorteos", NONE, conSesion, null));
+        assertEquals(401, ejecutar("GET", "/api/admin/sesion", NONE, null, null));
+        assertEquals(PASA, ejecutar("GET", "/api/admin/sesion", NONE, conSesion, null));
         assertEquals(403, ejecutar("POST", "/api/admin/sorteos", NONE, conSesion, null));
         assertEquals(403, ejecutar("POST", "/api/admin/sorteos", NONE, conSesion, "otro"));
         assertEquals(PASA, ejecutar("POST", "/api/admin/sorteos", NONE, conSesion, "BidCo"));
