@@ -1,11 +1,14 @@
 package com.bidco.api_rest.service;
 
+import com.bidco.api_rest.config.RelojManual;
+import com.bidco.api_rest.config.RequestRateLimiter;
 import com.bidco.api_rest.exception.ServicioNoDisponibleException;
 import com.bidco.api_rest.model.TokenRecuperacion;
 import com.bidco.api_rest.model.Usuario;
 import com.bidco.api_rest.repository.TokenRecuperacionRepository;
 import com.bidco.api_rest.repository.UsuarioRepository;
 import com.bidco.api_rest.service.contract.EmailService;
+import com.bidco.api_rest.service.impl.EnvioCorreo;
 import com.bidco.api_rest.service.impl.RecuperacionContrasenaServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,10 +43,13 @@ class RecuperacionContrasenaServiceImplTest {
         usuarioRepository = mock(UsuarioRepository.class);
         tokenRepository = mock(TokenRecuperacionRepository.class);
         emailService = mock(EmailService.class);
+        RequestRateLimiter limitador = new RequestRateLimiter(new RelojManual());
         service = new RecuperacionContrasenaServiceImpl(
                 usuarioRepository,
                 tokenRepository,
                 emailService,
+                new EnvioCorreo(emailService, limitador),
+                limitador,
                 Clock.fixed(AHORA, ZoneId.of("Europe/Madrid")),
                 "https://bid-co.vercel.app/");
     }
@@ -71,10 +77,11 @@ class RecuperacionContrasenaServiceImplTest {
         service.solicitar(" ana@example.com ");
 
         ArgumentCaptor<TokenRecuperacion> guardado = ArgumentCaptor.forClass(TokenRecuperacion.class);
-        verify(tokenRepository).eliminarPorUsuario(7L);
-        verify(tokenRepository).save(guardado.capture());
         ArgumentCaptor<String> html = ArgumentCaptor.forClass(String.class);
         verify(emailService, timeout(2000)).enviar(eq("ana@example.com"), anyString(), html.capture());
+        verify(tokenRepository).save(guardado.capture());
+        // Un enlace anterior sigue valiendo: si no, cualquiera podría anular el que acaba de pedir otra persona.
+        verify(tokenRepository, never()).eliminarPorUsuario(any());
 
         String contenido = html.getValue();
         int inicio = contenido.indexOf("/reset-password?token=") + "/reset-password?token=".length();
@@ -93,6 +100,7 @@ class RecuperacionContrasenaServiceImplTest {
 
         assertDoesNotThrow(() -> service.solicitar("nadie@example.com"));
 
+        verify(usuarioRepository, timeout(2000)).findByCorreoElectronico("nadie@example.com");
         verify(tokenRepository, never()).save(any());
         verify(emailService, never()).enviar(anyString(), anyString(), anyString());
     }
@@ -103,6 +111,7 @@ class RecuperacionContrasenaServiceImplTest {
         when(tokenRepository.findByTokenHash(hashDeToken("tok"))).thenReturn(
                 Optional.of(new TokenRecuperacion(7L, hashDeToken("tok"), AHORA.plusSeconds(60))));
         when(usuarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(usuario));
+        when(tokenRepository.consumir(hashDeToken("tok"))).thenReturn(1);
 
         service.restablecer("tok", NUEVA_CONTRASENA);
 
@@ -110,6 +119,30 @@ class RecuperacionContrasenaServiceImplTest {
         assertEquals(1, usuario.getTokenVersion());
         verify(usuarioRepository).save(usuario);
         verify(tokenRepository).eliminarPorUsuario(7L);
+    }
+
+    @Test
+    void pedirMuchosEnlacesParaUnCorreoNoAvisaNiEnviaMasDelMaximo() {
+        when(emailService.estaDisponible()).thenReturn(true);
+        when(usuarioRepository.findByCorreoElectronico(anyString())).thenReturn(Optional.of(usuario()));
+
+        for (int i = 0; i < 8; i++) {
+            String correo = i % 2 == 0 ? "ana@example.com" : "ANA@example.com";
+            assertDoesNotThrow(() -> service.solicitar(correo));
+        }
+
+        verify(emailService, after(500).times(3)).enviar(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void unEnlaceUsadoALaVezDosVecesSoloValeUna() {
+        when(tokenRepository.findByTokenHash(hashDeToken("tok"))).thenReturn(
+                Optional.of(new TokenRecuperacion(7L, hashDeToken("tok"), AHORA.plusSeconds(60))));
+        when(usuarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(usuario()));
+        when(tokenRepository.consumir(hashDeToken("tok"))).thenReturn(0);
+
+        assertThrows(IllegalArgumentException.class, () -> service.restablecer("tok", NUEVA_CONTRASENA));
+        verify(usuarioRepository, never()).save(any());
     }
 
     @Test

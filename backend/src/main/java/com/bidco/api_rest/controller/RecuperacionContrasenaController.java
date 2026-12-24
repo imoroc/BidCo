@@ -34,12 +34,8 @@ public class RecuperacionContrasenaController {
     @PostMapping("/recuperar-contrasena")
     public ResponseEntity<Map<String, String>> solicitar(
             @Valid @RequestBody RecuperarContrasenaDTO dto, HttpServletRequest request) {
-        // Cada solicitud cuenta como intento, por IP y por correo (venga de donde venga), para evitar el envío
-        // masivo de correos y que se use la función para llenar el buzón de otra persona.
-        String porCorreo = rateLimiter.key("recuperar", dto.getCorreo(), "*");
-        String porIp = rateLimiter.key("recuperar-ip", "", request.getRemoteAddr());
-        rateLimiter.consumir(porIp, MAX_SOLICITUDES);
-        rateLimiter.consumir(porCorreo, MAX_SOLICITUDES);
+        // El tope por correo está en el servicio y no se avisa de él: aquí solo se limita a quien hace la petición.
+        rateLimiter.consumir(rateLimiter.key("recuperar-ip", "", request.getRemoteAddr()), MAX_SOLICITUDES);
 
         service.solicitar(dto.getCorreo());
         return ResponseEntity.accepted().body(Map.of("mensaje", MENSAJE_SOLICITUD));

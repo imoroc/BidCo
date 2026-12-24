@@ -216,6 +216,8 @@ public class UsuarioServiceImpl implements UsuarioService {
         // Cierra las sesiones abiertas en otros dispositivos; la actual recibe un token nuevo y sigue activa.
         usuario.invalidarSesiones();
         usuarioRepository.save(usuario);
+        // Un enlace de recuperación pedido antes ya no debe servir para volver a cambiarla.
+        tokenRecuperacionRepository.eliminarPorUsuario(id);
         return jwtUtil.generateToken(usuario.getUsuarioID().toString(), "USER", usuario.getTokenVersion());
     }
 

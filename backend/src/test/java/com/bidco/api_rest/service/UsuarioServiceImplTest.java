@@ -333,6 +333,7 @@ class UsuarioServiceImplTest {
         assertEquals(1, usuario.getTokenVersion());
         assertTrue(new BCryptPasswordEncoder().matches("n".repeat(12), usuario.getContrasena()));
         verify(usuarioRepository).save(usuario);
+        verify(tokenRecuperacionRepository).eliminarPorUsuario(7L);
     }
 
     @Test
