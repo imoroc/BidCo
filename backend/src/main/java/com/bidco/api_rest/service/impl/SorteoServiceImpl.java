@@ -14,6 +14,7 @@ import com.bidco.api_rest.service.contract.CloudinaryService;
 import com.bidco.api_rest.service.contract.SorteoService;
 import com.bidco.api_rest.util.NombresDeUsuario;
 import jakarta.persistence.EntityNotFoundException;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -128,7 +129,7 @@ public class SorteoServiceImpl implements SorteoService {
 
     @Override
     public List<SorteoResponseDTO> obtenerTodosLosSorteos() {
-        List<Sorteo> sorteos = sorteoRepository.findAllByOrderByFechaInicioDesc();
+        List<Sorteo> sorteos = sorteoRepository.findAllByOrderByFechaInicioDesc(Limit.of(FiltroDTO.TAMANO_MAXIMO));
         return sorteos.stream()
                 .map(sorteoMapper::sorteoToSorteoResponseDTO)
                 .collect(Collectors.toList());

@@ -93,14 +93,12 @@ public class FiltroDTO {
     }
 
     /**
-     * Paginación opcional: sin {@code size} (o con un valor no positivo) no se pagina, como antes.
-     * La página empieza en 0 y el tamaño se limita a {@link #TAMANO_MAXIMO}.
+     * La página empieza en 0. Sin {@code size}, o con uno mayor, se devuelven como mucho {@link #TAMANO_MAXIMO}: los
+     * listados son públicos y no deben poder pedir la tabla entera.
      */
     public Pageable paginacion() {
-        if (size <= 0) {
-            return Pageable.unpaged();
-        }
-        return PageRequest.of(Math.max(page, 0), Math.min(size, TAMANO_MAXIMO));
+        int tamano = size <= 0 ? TAMANO_MAXIMO : Math.min(size, TAMANO_MAXIMO);
+        return PageRequest.of(Math.max(page, 0), tamano);
     }
 
     @Override

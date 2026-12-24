@@ -26,6 +26,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -317,7 +318,7 @@ public class SubastaServiceImpl implements SubastaService {
 
     @Override
     public List<SubastaResponseDTO> buscarPorTipo(boolean normal) {
-        List<Subasta> subastas = subastaRepository.findBySubastaNormalOrderByFechaInicialDesc(normal);
+        List<Subasta> subastas = subastaRepository.findBySubastaNormalOrderByFechaInicialDesc(normal, Limit.of(FiltroDTO.TAMANO_MAXIMO));
         return subastas.stream()
                 .map(subastaMapper::subastaToSubastaResponseDTO)
                 .toList();

@@ -3,6 +3,7 @@ package com.bidco.api_rest.repository;
 import com.bidco.api_rest.model.Sorteo;
 
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -21,7 +22,7 @@ public interface SorteoRepository extends JpaRepository<Sorteo, Long> {
     @Query("SELECT s FROM Sorteo s WHERE s.sorteoID = :id")
     Optional<Sorteo> findByIdForUpdate(@Param("id") Long id);
 
-    List<Sorteo> findAllByOrderByFechaInicioDesc();
+    List<Sorteo> findAllByOrderByFechaInicioDesc(Limit limite);
 
     /** Sorteos ya vencidos con participaciones y todavía sin ganador asignado. */
     @Query("SELECT s.sorteoID FROM Sorteo s WHERE s.fechaFin <= :ahora AND s.ganador IS NULL "

@@ -32,8 +32,8 @@ class FiltroDTOTest {
     }
 
     @Test
-    void sinTamanoNoSePagina() {
-        assertTrue(new FiltroDTO().paginacion().isUnpaged());
+    void sinTamanoSeDevuelveComoMuchoElMaximo() {
+        assertEquals(FiltroDTO.TAMANO_MAXIMO, new FiltroDTO().paginacion().getPageSize());
     }
 
     @Test

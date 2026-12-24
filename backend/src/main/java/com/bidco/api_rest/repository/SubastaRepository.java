@@ -2,6 +2,7 @@ package com.bidco.api_rest.repository;
 
 import com.bidco.api_rest.model.Subasta;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -20,7 +21,7 @@ public interface SubastaRepository extends JpaRepository<Subasta, Long> {
     @Query("SELECT s FROM Subasta s WHERE s.subastaID = :id")
     Optional<Subasta> findByIdForUpdate(@Param("id") Long id);
 
-    List<Subasta> findBySubastaNormalOrderByFechaInicialDesc(boolean subastaNormal);
+    List<Subasta> findBySubastaNormalOrderByFechaInicialDesc(boolean subastaNormal, Limit limite);
 
     /** Subastas ya vencidas que recibieron pujas y todavía no tienen ganador asignado. */
     @Query("SELECT s.subastaID FROM Subasta s WHERE s.fechaFinal <= :ahora AND s.ganador IS NULL "
