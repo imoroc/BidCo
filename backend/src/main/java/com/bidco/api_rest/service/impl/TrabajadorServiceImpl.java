@@ -10,7 +10,6 @@ import com.bidco.api_rest.model.Trabajador;
 import com.bidco.api_rest.repository.TrabajadorRepository;
 import com.bidco.api_rest.exception.AuthenticationFailedException;
 import com.bidco.api_rest.exception.ContrasenaActualIncorrectaException;
-import com.bidco.api_rest.exception.ForbiddenException;
 import com.bidco.api_rest.service.contract.TrabajadorService;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -67,10 +66,11 @@ public class TrabajadorServiceImpl implements TrabajadorService {
 
     @Override
     public TrabajadorResponseDTO buscarTrabajadorPorId(Long id, Long solicitanteId) {
+        TrabajadorResponseDTO datos = trabajadorMapper.trabajadorToTrabajadorResponseDTO(buscarPorId(id));
         if (!id.equals(solicitanteId)) {
-            throw new ForbiddenException("No puedes consultar los datos de otro trabajador");
+            datos.setCorreoElectronico(null);
         }
-        return trabajadorMapper.trabajadorToTrabajadorResponseDTO(buscarPorId(id));
+        return datos;
     }
 
     private Trabajador buscarPorId(Long id) {

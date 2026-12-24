@@ -9,7 +9,7 @@ public interface TrabajadorService {
 
     TrabajadorResponseDTO registrarTrabajador(TrabajadorCreateDTO trabajadorCreateDTO);
     TrabajadorResponseDTO actualizarTrabajador(Long solicitanteId, TrabajadorUpdateDTO datos);
-    /** Devuelve los datos de una cuenta solo a su titular. */
+    /** Datos de una cuenta. El correo solo lo recibe su titular; los demás ven el nombre que firma las valoraciones. */
     TrabajadorResponseDTO buscarTrabajadorPorId(Long id, Long solicitanteId);
     String login(LoginTrabajadorDTO loginDTO);
 }

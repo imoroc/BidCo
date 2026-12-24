@@ -2,10 +2,10 @@ package com.bidco.api_rest.service;
 
 import com.bidco.api_rest.config.JwtUtil;
 import com.bidco.api_rest.dto.trabajador.LoginTrabajadorDTO;
+import com.bidco.api_rest.dto.trabajador.TrabajadorResponseDTO;
 import com.bidco.api_rest.dto.trabajador.TrabajadorUpdateDTO;
 import com.bidco.api_rest.exception.AuthenticationFailedException;
 import com.bidco.api_rest.exception.ContrasenaActualIncorrectaException;
-import com.bidco.api_rest.exception.ForbiddenException;
 import com.bidco.api_rest.mapper.TrabajadorMapper;
 import com.bidco.api_rest.model.Trabajador;
 import com.bidco.api_rest.repository.TrabajadorRepository;
@@ -24,6 +24,7 @@ class TrabajadorServiceImplTest {
 
     private TrabajadorRepository trabajadorRepository;
     private JwtUtil jwtUtil;
+    private TrabajadorMapper trabajadorMapper;
     private TrabajadorServiceImpl service;
     private String clave;
 
@@ -31,7 +32,8 @@ class TrabajadorServiceImplTest {
     void setUp() {
         trabajadorRepository = mock(TrabajadorRepository.class);
         jwtUtil = mock(JwtUtil.class);
-        service = new TrabajadorServiceImpl(trabajadorRepository, mock(TrabajadorMapper.class), jwtUtil);
+        trabajadorMapper = mock(TrabajadorMapper.class);
+        service = new TrabajadorServiceImpl(trabajadorRepository, trabajadorMapper, jwtUtil);
         clave = "p".repeat(12);
     }
 
@@ -119,8 +121,15 @@ class TrabajadorServiceImplTest {
     }
 
     @Test
-    void unTrabajadorNoVeLosDatosDeOtro() {
-        assertThrows(ForbiddenException.class, () -> service.buscarTrabajadorPorId(8L, 7L));
-        verifyNoInteractions(trabajadorRepository);
+    void elCorreoDeUnTrabajadorSoloLoVeSuTitular() {
+        when(trabajadorRepository.findById(7L)).thenReturn(Optional.of(trabajador(true)));
+        when(trabajadorMapper.trabajadorToTrabajadorResponseDTO(any()))
+                .thenAnswer(invocacion -> new TrabajadorResponseDTO(7L, "ana", "ana@example.com"));
+
+        TrabajadorResponseDTO paraOtro = service.buscarTrabajadorPorId(7L, 8L);
+
+        assertEquals("ana", paraOtro.getNombreUsuario());
+        assertNull(paraOtro.getCorreoElectronico());
+        assertEquals("ana@example.com", service.buscarTrabajadorPorId(7L, 7L).getCorreoElectronico());
     }
 }
