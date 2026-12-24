@@ -36,7 +36,7 @@ describe('HistorialPujasComponent', () => {
 
     const filas = f.nativeElement.querySelectorAll('.historial-fila');
     expect(pedidas).toEqual([9]);
-    expect(filas.length).toBe(2);
+    expect(filas).toHaveSize(2);
     expect(filas[0].textContent).toContain('M***');
     expect(filas[0].textContent).toContain('30');
   });

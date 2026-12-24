@@ -34,7 +34,7 @@ describe('FilterComponent', () => {
 
     component.quitarFiltro(component.chips[0]);
     expect(component.selectedCategories).toEqual([]);
-    expect(component.chips.length).toBe(1);
+    expect(component.chips).toHaveSize(1);
   });
 
   it('calcula la posición y el ancho de la barra del rango de precio en porcentaje', () => {
@@ -59,7 +59,7 @@ describe('FilterComponent', () => {
 
     component.limpiarFiltros();
 
-    expect(component.chips.length).toBe(0);
+    expect(component.chips).toHaveSize(0);
     expect(emitido).toBeTrue();
   });
 });

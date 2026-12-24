@@ -47,7 +47,7 @@ describe('ProfilePrivacidadComponent', () => {
       fixture.detectChanges();
       component.guardarPrivacidad();
       http.expectNone(r => r.method === 'PUT');
-      expect(interruptores().length).toBe(0);
+      expect(interruptores()).toHaveSize(0);
 
       await cargar();
       expect(interruptores().map(i => i.checked)).toEqual([true, false, false]);
@@ -57,11 +57,11 @@ describe('ProfilePrivacidadComponent', () => {
       http.expectOne(r => r.method === 'GET').flush(null, { status: 500, statusText: 'Error' });
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('[role="alert"]')).not.toBeNull();
-      expect(interruptores().length).toBe(0);
+      expect(interruptores()).toHaveSize(0);
 
       fixture.nativeElement.querySelector('.error-carga button').click();
       await cargar();
-      expect(interruptores().length).toBe(3);
+      expect(interruptores()).toHaveSize(3);
     });
 
     it('dos cambios seguidos se guardan en orden y, si uno falla, se enseña lo guardado', async () => {

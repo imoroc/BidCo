@@ -54,7 +54,7 @@ describe('SesionStore', () => {
 
     expect(store.token()).toBe('t-temporal');
     expect(store.perfilDe<object>('user')).toEqual({ id: 1 });
-    expect(localStorage.length).toBe(0);
+    expect(localStorage).toHaveSize(0);
   });
 
   it('al renovar el token se conservan el perfil y el tipo de sesión', () => {
@@ -63,13 +63,13 @@ describe('SesionStore', () => {
 
     expect(store.token()).toBe('t-2');
     expect(store.perfilDe<object>('user')).toEqual({ id: 1 });
-    expect(localStorage.length).toBe(0);
+    expect(localStorage).toHaveSize(0);
   });
 
   it('una sesión nueva sustituye a la anterior en los dos almacenes', () => {
     store.abrir('user', 't-1', {}, false);
     store.abrir('user', 't-2', {}, true);
-    expect(sessionStorage.length).toBe(0);
+    expect(sessionStorage).toHaveSize(0);
 
     store.limpiar('user');
     expect(store.token()).toBeNull();

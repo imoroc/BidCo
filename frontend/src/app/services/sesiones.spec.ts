@@ -75,7 +75,7 @@ describe('Sesiones', () => {
       const peticion = perfilPedido();
       expect(peticion.request.headers.get('Authorization')).toBe(`Bearer ${token}`);
       expect(auth.isLoggedIn()).toBeFalse();
-      expect(localStorage.length).toBe(0);
+      expect(localStorage).toHaveSize(0);
 
       peticion.flush(ana);
       expect(recibido).toEqual(ana);
@@ -91,7 +91,7 @@ describe('Sesiones', () => {
       perfilPedido().flush(null, { status: 500, statusText: 'Error' });
       expect(error).toHaveBeenCalled();
       expect(auth.isLoggedIn()).toBeFalse();
-      expect(localStorage.length).toBe(0);
+      expect(localStorage).toHaveSize(0);
     });
 
     it('un experto cierra la sesión de usuario abierta, que tendría prioridad sobre la suya', () => {
@@ -106,7 +106,7 @@ describe('Sesiones', () => {
       expect(auth.isLoggedIn()).toBeFalse();
       expect(TestBed.inject(SesionStore).rol()).toBe('expert');
       // Sin «Mantener sesión» no sobrevive a cerrar el navegador.
-      expect(localStorage.length).toBe(0);
+      expect(localStorage).toHaveSize(0);
     });
   });
 
@@ -153,7 +153,7 @@ describe('Sesiones', () => {
     expect(peticion.cancelled).toBeTrue();
     auth.guardarPerfil(ana);
     expect(auth.currentUser.value).toBeNull();
-    expect(localStorage.length).toBe(0);
+    expect(localStorage).toHaveSize(0);
   });
 
   describe('cuando el servidor responde 401', () => {

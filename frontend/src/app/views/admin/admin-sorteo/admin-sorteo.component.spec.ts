@@ -33,7 +33,7 @@ describe('AdminSorteoComponent', () => {
     component.submit();
     fixture.detectChanges();
     http.expectNone(() => true);
-    expect(component.errores.length).toBe(6);
+    expect(component.errores).toHaveSize(6);
     expect(fixture.nativeElement.querySelector('.alert-error').getAttribute('role')).toBe('alert');
   });
 
@@ -48,7 +48,7 @@ describe('AdminSorteoComponent', () => {
       Object.assign(component.sorteo, cambio);
       component.submit();
       http.expectNone(() => true);
-      expect(component.errores.length).toBe(1);
+      expect(component.errores).toHaveSize(1);
       expect(component.errores[0]).toContain(motivo);
     });
   }

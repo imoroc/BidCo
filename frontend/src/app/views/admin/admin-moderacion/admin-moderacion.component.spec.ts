@@ -33,7 +33,7 @@ describe('AdminModeracionComponent', () => {
   it('busca por nombre y lista los resultados', () => {
     const fixture = crear();
     buscar(fixture);
-    expect(fixture.componentInstance.resultados.length).toBe(1);
+    expect(fixture.componentInstance.resultados).toHaveSize(1);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Reloj');
   });
 
@@ -79,6 +79,6 @@ describe('AdminModeracionComponent', () => {
 
     expect(fixture.componentInstance.error).toContain('ganador');
     expect(fixture.componentInstance.enviando).toBeFalse();
-    expect(fixture.componentInstance.resultados.length).toBe(1);
+    expect(fixture.componentInstance.resultados).toHaveSize(1);
   });
 });

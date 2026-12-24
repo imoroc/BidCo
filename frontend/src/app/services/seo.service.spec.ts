@@ -42,7 +42,7 @@ describe('SeoService', () => {
     const datos = (nombre: string) => ({ titulo: nombre, descripcion: nombre, imagen: 'https://x.test/a.jpg', datosEstructurados: { name: nombre } });
     seo.fijarProducto(datos('A'));
     seo.fijarProducto(datos('B'));
-    expect(doc.head.querySelectorAll('script[type="application/ld+json"]').length).toBe(1);
+    expect(doc.head.querySelectorAll('script[type="application/ld+json"]')).toHaveSize(1);
     expect(JSON.parse(script()!.textContent!).name).toBe('B');
   });
 });

@@ -28,14 +28,14 @@ describe('ListadoFiltrado', () => {
     it('con todo vencido el listado queda vacío pero informa de lo oculto', () => {
         const listado = crear([vencida, vencida]);
         listado.cargar(filtro(false));
-        expect(listado.items().length).toBe(0);
+        expect(listado.items()).toHaveSize(0);
         expect(listado.ocultas()).toBe(2);
     });
 
     it('al mostrar las vencidas no hay nada oculto', () => {
         const listado = crear([vencida, activa]);
         listado.cargar(filtro(true));
-        expect(listado.items().length).toBe(2);
+        expect(listado.items()).toHaveSize(2);
         expect(listado.ocultas()).toBe(0);
     });
 
@@ -75,7 +75,7 @@ describe('ListadoFiltrado', () => {
 
             listado.cargarMas();
             expect(llamadas[1].get('page')).toBe('1');
-            expect(listado.items().length).toBe(3);
+            expect(listado.items()).toHaveSize(3);
             expect(listado.hayMas()).toBeFalse();
         });
 
@@ -84,13 +84,13 @@ describe('ListadoFiltrado', () => {
             listado.cargar(filtro(false));
             listado.cargar(filtro(true));
             expect(llamadas[1].get('page')).toBe('0');
-            expect(listado.items().length).toBe(2);
+            expect(listado.items()).toHaveSize(2);
         });
 
         it('una página entera de vencidas pasa sola a la siguiente', () => {
             const listado = crearPaginado([of([vencida, vencida]), of([activa])]);
             listado.cargar(filtro(false));
-            expect(llamadas.length).toBe(2);
+            expect(llamadas).toHaveSize(2);
             expect(listado.items()).toEqual([activa]);
             expect(listado.ocultas()).toBe(2);
             expect(listado.cargando()).toBeFalse();
@@ -110,13 +110,13 @@ describe('ListadoFiltrado', () => {
             listado.cargar(filtro(false));
             listado.cargarMas();
             expect(listado.errorCarga()).toBeTrue();
-            expect(listado.items().length).toBe(2);
+            expect(listado.items()).toHaveSize(2);
             expect(listado.hayMas()).toBeTrue();
 
             listado.cargarMas();
             expect(llamadas[2].get('page')).toBe('1');
             expect(listado.errorCarga()).toBeFalse();
-            expect(listado.items().length).toBe(3);
+            expect(listado.items()).toHaveSize(3);
         });
 
         it('reintentar repite lo que falló: el listado entero o solo la página siguiente', () => {
@@ -127,12 +127,12 @@ describe('ListadoFiltrado', () => {
             expect(listado.errorCarga()).toBeTrue();
 
             listado.reintentar();
-            expect(listado.items().length).toBe(2);
+            expect(listado.items()).toHaveSize(2);
 
             listado.cargarMas();
             listado.reintentar();
             expect(llamadas.map(params => params.get('page'))).toEqual(['0', '0', '1', '1']);
-            expect(listado.items().length).toBe(3);
+            expect(listado.items()).toHaveSize(3);
         });
     });
 });

@@ -45,12 +45,12 @@ describe('VersionNuevaService', () => {
     spyOnProperty(navigator, 'onLine').and.returnValue(false);
     servicio.alFallarNavegacion(fallo);
     expect(abrir).not.toHaveBeenCalled();
-    expect(TestBed.inject(ToastService).toasts().length).toBe(1);
+    expect(TestBed.inject(ToastService).toasts()).toHaveSize(1);
   });
 
   it('no interviene en los demás errores de navegación', () => {
     servicio.alFallarNavegacion({ error: new Error('otro'), url: '/raffle' });
     expect(abrir).not.toHaveBeenCalled();
-    expect(TestBed.inject(ToastService).toasts().length).toBe(0);
+    expect(TestBed.inject(ToastService).toasts()).toHaveSize(0);
   });
 });

@@ -105,7 +105,7 @@ describe('ProfileDatosComponent', () => {
     it('un doble envío hace una sola petición', () => {
       component.updatePassword();
       component.updatePassword();
-      expect(http().match(r => r.method === 'PATCH').length).toBe(1);
+      expect(http().match(r => r.method === 'PATCH')).toHaveSize(1);
     });
 
     it('no envía una contraseña que el servidor rechazaría', () => {
