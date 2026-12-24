@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Location } from '@angular/common';
 
@@ -12,7 +12,7 @@ import { consultaAFiltro, filtroAConsulta } from '../../utils/filtro-url';
   templateUrl: './filter.component.html',
   styleUrls: ['./filter.component.css']
 })
-export class FilterComponent {
+export class FilterComponent implements OnInit {
     minPossible: number = 0;
     maxPossible: number = 10000;
     minPrice: number = 0;  // Valor inicial, ajustable según necesidad
@@ -85,7 +85,7 @@ export class FilterComponent {
         this.applyFilter();
     }
 
-    constructor(private subastaService: SubastaService, private location: Location) {}
+    constructor(private readonly subastaService: SubastaService, private readonly location: Location) {}
 
     @Output() filterChanged = new EventEmitter<Filtro>();
 

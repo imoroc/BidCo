@@ -28,8 +28,8 @@ export class ProfileEstadisticasComponent implements OnInit, AfterViewInit, OnDe
   private chart!: Chart;
 
   constructor(
-    private userService: UserService,
-    private authService: AuthService
+    private readonly userService: UserService,
+    private readonly authService: AuthService
   ) {}
 
   ngOnInit(): void {

@@ -48,9 +48,9 @@ export class AvisoVerificacionComponent {
   readonly enviado = signal(false);
 
   constructor(
-    private authService: AuthService,
-    private userService: UserService,
-    private toastService: ToastService
+    private readonly authService: AuthService,
+    private readonly userService: UserService,
+    private readonly toastService: ToastService
   ) {
     this.usuario = toSignal(this.authService.currentUser$, { initialValue: null });
     // Solo un false explícito lo muestra: una sesión antigua sin el campo cuenta como verificada.

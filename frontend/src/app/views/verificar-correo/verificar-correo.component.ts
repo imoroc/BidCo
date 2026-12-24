@@ -58,7 +58,7 @@ export class VerificarCorreoComponent {
   readonly estado = signal<Estado>('verificando');
   readonly mensajeError = signal('');
 
-  constructor(private userService: UserService, readonly authService: AuthService) {
+  constructor(private readonly userService: UserService, readonly authService: AuthService) {
     const token = leerTokenDelEnlace();
     if (!token) {
       this.fallar('El enlace no es válido.');

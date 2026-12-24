@@ -26,11 +26,11 @@ export class ExpertLoginComponent {
     readonly envio = new EnvioUnico();
 
     constructor(
-        private expertAuth: AuthExpertService,
-        private auth: AuthService,
-        private sesionActiva: SesionActivaService,
-        private toast: ToastService,
-        private router: Router
+        private readonly expertAuth: AuthExpertService,
+        private readonly auth: AuthService,
+        private readonly sesionActiva: SesionActivaService,
+        private readonly toast: ToastService,
+        private readonly router: Router
     ) {}
 
     /** Hay una sesión de usuario abierta, que se cerrará al entrar como experto. */

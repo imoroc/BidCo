@@ -24,9 +24,9 @@ export interface ComentarioResponseDTO {
   providedIn: 'root'
 })
 export class CommentService {
-  private apiUrl = `${environment.apiUrl}/comentarios`;
+  private readonly apiUrl = `${environment.apiUrl}/comentarios`;
 
-  constructor(private http: HttpClient) {}
+  constructor(private readonly http: HttpClient) {}
 
   // ✅ Obtener comentarios por subasta con nuevo endpoint
   getComments(auctionId: number): Observable<ComentarioResponseDTO[]> {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, ElementRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, HostListener, ElementRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, RouterLinkActive, Router } from '@angular/router';
 
@@ -20,7 +20,7 @@ import { SesionActivaService } from '../../services/sesion-activa.service';
   templateUrl: './header.component.html',
   styleUrls: ['./header.component.css']
 })
-export class HeaderComponent {
+export class HeaderComponent implements OnInit {
   private readonly sesionActiva = inject(SesionActivaService);
   private readonly destroyRef = inject(DestroyRef);
   isDropdownOpen = false;
@@ -31,10 +31,10 @@ export class HeaderComponent {
   searchTerm: string = '';
 
   constructor(
-    private elRef: ElementRef,
-    private authService: AuthService,
-    private expertAuthService: AuthExpertService,
-    private router: Router
+    private readonly elRef: ElementRef,
+    private readonly authService: AuthService,
+    private readonly expertAuthService: AuthExpertService,
+    private readonly router: Router
   ) {}
 
   /** Salta la cabecera y deja el foco en el contenido principal (sin cambiar la URL). */

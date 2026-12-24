@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
@@ -30,7 +30,7 @@ import { SesionActivaService } from '../../services/sesion-activa.service';
   templateUrl: './raffle.component.html',
   styleUrl: './raffle.component.css'
 })
-export class RaffleComponent {
+export class RaffleComponent implements OnInit {
     private readonly sesionActiva = inject(SesionActivaService);
     private readonly destroyRef = inject(DestroyRef);
     listado = new ListadoFiltrado<SorteoResponseDto>(params => this.sorteoService.getSorteosPorFiltro(params), this.destroyRef, s => s.fechaFin, TAMANO_PAGINA);
@@ -38,7 +38,7 @@ export class RaffleComponent {
     isExpert = false;
     userPoints = 0;
 
-    constructor(private authService: AuthService, private sorteoService: SorteoService) {}
+    constructor(private readonly authService: AuthService, private readonly sorteoService: SorteoService) {}
 
     ngOnInit() {
         this.sesionActiva.estado$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ conectado, esExperto }) => {

@@ -31,10 +31,10 @@ export class ProfilePrivacidadComponent implements OnInit {
   descargando = false;
 
   constructor(
-    private userService: UserService,
-    private authService: AuthService,
-    private toastService: ToastService,
-    private router: Router
+    private readonly userService: UserService,
+    private readonly authService: AuthService,
+    private readonly toastService: ToastService,
+    private readonly router: Router
   ) {
     // De uno en uno: dos cambios seguidos podrían llegar al servidor en orden inverso.
     this.cambios$.pipe(concatMap(cambio => this.guardar(cambio))).subscribe();

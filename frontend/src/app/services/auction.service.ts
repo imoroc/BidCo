@@ -36,9 +36,9 @@ export interface Filtro {
     providedIn: 'root'
 })
 export class SubastaService {
-    private subastasUrl = `${environment.apiUrl}/subastas`;
+    private readonly subastasUrl = `${environment.apiUrl}/subastas`;
 
-    constructor(private http: HttpClient) {}
+    constructor(private readonly http: HttpClient) {}
 
     obtenerSubasta(id: number): Observable<SubastaDetalleDTO> {
         return this.http.get<SubastaDetalleDTO>(`${this.subastasUrl}/${id}`);

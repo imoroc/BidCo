@@ -19,7 +19,7 @@ export class ForgotPasswordComponent {
   readonly enviado = signal(false);
   readonly error = signal('');
 
-  constructor(private recuperacion: RecuperacionService) {}
+  constructor(private readonly recuperacion: RecuperacionService) {}
 
   recoverPassword() {
     if (!this.email || this.enviando()) {

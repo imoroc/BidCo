@@ -30,9 +30,9 @@ export interface SubastaResponseDTO {
 })
 export class CreateSubastaService {
   // Cambiamos la URL fija por la dinámica
-  private apiUrl = `${environment.apiUrl}/subastas`;
+  private readonly apiUrl = `${environment.apiUrl}/subastas`;
 
-  constructor(private http: HttpClient) {}
+  constructor(private readonly http: HttpClient) {}
 
   crearSubasta(data: FormData): Observable<any> {
     return this.http.post(this.apiUrl, data);

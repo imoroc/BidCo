@@ -14,7 +14,7 @@ export interface MensajeRespuesta {
 export class RecuperacionService {
   private readonly apiUrl = `${environment.apiUrl}/usuarios`;
 
-  constructor(private http: HttpClient) {}
+  constructor(private readonly http: HttpClient) {}
 
   solicitar(correo: string): Observable<MensajeRespuesta> {
     return this.http.post<MensajeRespuesta>(`${this.apiUrl}/recuperar-contrasena`, { correo });

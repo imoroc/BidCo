@@ -23,7 +23,7 @@ export class AdminLoginComponent {
   cookieBloqueada = false;
   readonly envio = new EnvioUnico();
 
-  constructor(private adminSvc: AdminService, private router: Router) {}
+  constructor(private readonly adminSvc: AdminService, private readonly router: Router) {}
 
   login() {
     this.error = '';

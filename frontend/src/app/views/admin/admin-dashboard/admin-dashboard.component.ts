@@ -12,7 +12,7 @@ import { AdminService } from '../../../services/admin.service';
   imports: [FooterComponent, RouterLink, RouterLinkActive, RouterOutlet],
 })
 export class AdminDashboardComponent {
-  constructor(private router: Router, private adminService: AdminService) {}
+  constructor(private readonly router: Router, private readonly adminService: AdminService) {}
 
   cerrarSesion() {
     // Si el servidor no responde, la sesión caduca allí por inactividad: se sale igualmente.

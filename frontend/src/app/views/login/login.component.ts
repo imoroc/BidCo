@@ -29,11 +29,11 @@ export class LoginComponent {
   readonly envio = new EnvioUnico();
 
   constructor(
-    private auth: AuthService,
-    private sesionActiva: SesionActivaService,
-    private userService: UserService,
-    private router: Router,
-    private route: ActivatedRoute
+    private readonly auth: AuthService,
+    private readonly sesionActiva: SesionActivaService,
+    private readonly userService: UserService,
+    private readonly router: Router,
+    private readonly route: ActivatedRoute
   ) {}
 
   login() {

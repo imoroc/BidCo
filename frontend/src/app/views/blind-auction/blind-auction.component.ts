@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 
@@ -32,7 +32,7 @@ import { SesionActivaService } from '../../services/sesion-activa.service';
   templateUrl: './blind-auction.component.html',
   styleUrl: './blind-auction.component.css'
 })
-export class BlindAuctionComponent {
+export class BlindAuctionComponent implements OnInit {
     private readonly sesionActiva = inject(SesionActivaService);
     private readonly destroyRef = inject(DestroyRef);
     listado = new ListadoFiltrado<SubastaResponseDTO>(params => this.subastaService.getSubastasFiltradasCiega(params), this.destroyRef, s => s.fechaFinal, TAMANO_PAGINA);
@@ -40,7 +40,7 @@ export class BlindAuctionComponent {
     isExpert = false;
     saldoUser = 0;
 
-    constructor(private authService: AuthService, private subastaService: SubastaService) {}
+    constructor(private readonly authService: AuthService, private readonly subastaService: SubastaService) {}
 
     ngOnInit() {
         this.sesionActiva.estado$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ conectado, esExperto }) => {
