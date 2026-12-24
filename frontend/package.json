@@ -47,5 +47,9 @@
     "karma-jasmine-html-reporter": "~2.3.0",
     "lighthouse": "13.6.0",
     "typescript": "~6.0.3"
+  },
+  "overrides": {
+    "http-proxy-middleware": "^4.2.2",
+    "terser": "^5.51.4"
   }
 }
