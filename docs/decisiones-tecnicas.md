@@ -134,6 +134,15 @@
   Si falla, se copia el hash nuevo que muestra el error a `frontend/vercel.json`.
 - `Cross-Origin-Opener-Policy: same-origin` ya se aplica. HSTS lo añade Vercel en su dominio.
 
+## Sesiones y arranque en el frontend
+
+- **La sesión se abre con el perfil ya cargado** (`Autenticacion.abrirSesion`): ninguna vista ve un token sin usuario. Si el perfil falla, no se guarda nada.
+- **Se comparte entre pestañas** cuando se marca «Recordarme»: al cerrarla en una, las demás salen de las páginas privadas.
+- **Administración**: la cookie no se puede leer desde la web, así que tras recargar se pregunta a `GET /api/admin/sesion`. La API está en otro dominio y Safari o el modo incógnito descartan esa cookie; el acceso lo detecta y explica cómo permitirla. Se evitaría sirviendo la API desde un subdominio propio.
+- **Arranque en frío**: Render duerme el servidor. Al abrir la web se llama a `/api/ping`; si tarda más de 3,5 s aparece un aviso que no bloquea la página. Las lecturas se repiten hasta 90 s; las peticiones que modifican datos, nunca.
+- **Enlaces del correo**: el token se quita de la barra de direcciones y del historial nada más leerlo.
+- **`/.well-known/security.txt` caduca el 2027-12-01**: hay que renovar `Expires` antes de esa fecha.
+
 ## Revocación de sesiones de usuario
 
 - Cada cuenta tiene una `token_version` (columna `usuario.token_version`, migración V5). El JWT de usuario
