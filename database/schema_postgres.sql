@@ -141,10 +141,13 @@ INSERT INTO usuario (nombre_usuario, correo_electronico, password, saldo, puntos
 ('anagarcia', 'ana@example.com', crypt('password123', gen_salt('bf', 10)), 2500.00, 12000, 'España', 'Sevilla', '41001', 'Calle Real', 2, 'B'),
 ('carlos88', 'carlos@example.com', crypt('password123', gen_salt('bf', 10)), 500.00, 3000, 'España', 'Barcelona', '08001', 'Gran Via', 5, 'C');
 
-INSERT INTO trabajador (nombre_usuario, correo_electronico, password, rol_trabajador) VALUES 
-('admin_master', 'admin@bidco.com', crypt('adminpassword', gen_salt('bf', 10)), FALSE),
-('pedro_mod', 'pedro@bidco.com', crypt('modpassword', gen_salt('bf', 10)), TRUE),
-('jose_experto', 'jose@bidco.com', crypt('modpassword', gen_salt('bf', 10)), TRUE);
+-- Las cuentas de trabajo nacen con una contraseña aleatoria que nadie conoce: este archivo es público y una clave escrita
+-- aquí serviría para entrar como administración donde se haya cargado. Para usar una en local:
+--   UPDATE trabajador SET password = crypt('<tu contraseña>', gen_salt('bf', 10)) WHERE nombre_usuario = 'admin_master';
+INSERT INTO trabajador (nombre_usuario, correo_electronico, password, rol_trabajador) VALUES
+('admin_master', 'admin@bidco.com', crypt(gen_random_uuid()::text, gen_salt('bf', 10)), FALSE),
+('pedro_mod', 'pedro@bidco.com', crypt(gen_random_uuid()::text, gen_salt('bf', 10)), TRUE),
+('jose_experto', 'jose@bidco.com', crypt(gen_random_uuid()::text, gen_salt('bf', 10)), TRUE);
 
 -- 4. CARGA MASIVA DE SUBASTAS (Usando tus imágenes)
 INSERT INTO subasta (fecha_inicial, fecha_final, precio_inicial, precio_final, subasta_normal, nombre_articulo, descripcion, creador_id, imagen, categoria) VALUES 
