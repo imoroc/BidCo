@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../environments/environment';
+import { mensajeDeError } from '../utils/errores-api';
 
 export interface MensajeRespuesta {
   mensaje: string;
@@ -25,12 +26,6 @@ export class RecuperacionService {
 }
 
 /** Mensaje legible para un error de estos endpoints; el servidor ya envía textos claros en 400, 429 y 503. */
-export function mensajeDeRecuperacion(err: any): string {
-  if (err?.status === 0) {
-    return 'No se ha podido conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.';
-  }
-  if ([400, 429, 503].includes(err?.status) && err.error?.message) {
-    return err.error.message;
-  }
-  return 'No se ha podido completar la operación. Inténtalo de nuevo más tarde.';
+export function mensajeDeRecuperacion(err: unknown): string {
+  return mensajeDeError(err, 'No se ha podido completar la operación. Inténtalo de nuevo más tarde.');
 }
