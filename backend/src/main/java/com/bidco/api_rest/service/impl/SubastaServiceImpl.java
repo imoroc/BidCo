@@ -94,6 +94,9 @@ public class SubastaServiceImpl implements SubastaService {
         if (subastaCreateDTO == null) {
             throw new IllegalArgumentException("La subasta no puede ser nula");
         }
+        if (imagen == null || imagen.isEmpty()) {
+            throw new IllegalArgumentException("Añade una imagen del artículo");
+        }
         Subasta subasta = prepararSubasta(subastaCreateDTO);
 
         Usuario creador = usuarioRepository.findById(creadorId)
@@ -104,9 +107,7 @@ public class SubastaServiceImpl implements SubastaService {
         if (limitador.tryAcquire("subastas:" + creadorId, MAX_SUBASTAS_AL_DIA, Duration.ofDays(1)) > 0) {
             throw new TooManyRequestsException("Has llegado al máximo de " + MAX_SUBASTAS_AL_DIA + " subastas al día");
         }
-        if (imagen != null && !imagen.isEmpty()) {
-            subasta.setImagen(cloudinaryService.uploadFile(imagen));
-        }
+        subasta.setImagen(cloudinaryService.uploadFile(imagen));
 
         return transaccion.execute(estado -> {
             Usuario bloqueado = usuarioRepository.findByIdForUpdate(creadorId)

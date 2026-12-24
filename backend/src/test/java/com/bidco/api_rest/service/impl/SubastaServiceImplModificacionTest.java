@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import java.math.BigDecimal;
@@ -151,6 +152,8 @@ class SubastaServiceImplModificacionTest {
 
     // ---- Creación ----
 
+    private static final MockMultipartFile IMAGEN = new MockMultipartFile("imagen", "a.png", "image/png", new byte[]{1});
+
     private static SubastaCreateDTO nueva(String fechaFinal) {
         SubastaCreateDTO dto = new SubastaCreateDTO();
         dto.setNombreArticulo("Reloj");
@@ -164,8 +167,17 @@ class SubastaServiceImplModificacionTest {
     @ParameterizedTest
     @ValueSource(strings = {"2026-11-09", "2026-11-10T11:59", "2027-02-09", "9999-12-31"})
     void unaSubastaNoPuedeDurarMenosDeUnaHoraNiMasDeNoventaDias(String fechaFinal) {
-        assertThrows(IllegalArgumentException.class, () -> servicio.crearSubasta(CREADOR, nueva(fechaFinal), null));
+        assertThrows(IllegalArgumentException.class, () -> servicio.crearSubasta(CREADOR, nueva(fechaFinal), IMAGEN));
         verify(usuarioRepository, never()).findById(any());
+    }
+
+    @Test
+    void unaSubastaNecesitaUnaImagenConContenido() {
+        MockMultipartFile vacia = new MockMultipartFile("imagen", "a.png", "image/png", new byte[0]);
+
+        assertThrows(IllegalArgumentException.class, () -> servicio.crearSubasta(CREADOR, nueva("2026-11-20"), vacia));
+        assertThrows(IllegalArgumentException.class, () -> servicio.crearSubasta(CREADOR, nueva("2026-11-20"), null));
+        verify(subastaRepository, never()).save(any());
     }
 
     @Test
@@ -173,10 +185,10 @@ class SubastaServiceImplModificacionTest {
         when(subastaMapper.subastaCreateDTOToSubasta(any())).thenAnswer(invocacion -> new Subasta());
         when(usuarioRepository.findById(CREADOR)).thenReturn(Optional.of(creador));
         for (int i = 0; i < SubastaServiceImpl.MAX_SUBASTAS_AL_DIA; i++) {
-            servicio.crearSubasta(CREADOR, nueva("2026-11-20"), null);
+            servicio.crearSubasta(CREADOR, nueva("2026-11-20"), IMAGEN);
         }
 
-        assertThrows(TooManyRequestsException.class, () -> servicio.crearSubasta(CREADOR, nueva("2026-11-20"), null));
+        assertThrows(TooManyRequestsException.class, () -> servicio.crearSubasta(CREADOR, nueva("2026-11-20"), IMAGEN));
         assertEquals(120 + 50 * SubastaServiceImpl.MAX_SUBASTAS_AL_DIA, creador.getPuntos());
     }
 
