@@ -54,10 +54,13 @@ src/app/
 
 ## Pruebas e2e
 
-Las pruebas de `e2e/` usan Playwright y sirven `dist/frontend/browser` con un servidor estático propio. La API se simula con `page.route`, así que no hacen falta backend ni base de datos. Se ejecutan en tres proyectos (escritorio, móvil y modo oscuro):
+Las pruebas de `e2e/` usan Playwright y sirven `dist/frontend/browser` con un servidor estático propio. La API se simula con `page.route`, así que no hacen falta backend ni base de datos; la configuración bloquea el service worker, que se saltaría esa simulación, y la resolución de cualquier dominio que no sea el local. Se ejecutan en tres proyectos (escritorio, móvil y modo oscuro):
 
 - `humo.spec.ts`: cada ruta pública carga con su título y sin errores de JavaScript.
 - `listado.spec.ts`: el listado de subastas muestra lo que devuelve la API y el aviso de «sin resultados».
+- `ficha.spec.ts`: ficha de una subasta, puja sin repeticiones y aviso a quien gana.
+- `sesion.spec.ts`: entrada, cuenta de demostración, registro, privacidad, expertos, administración y sesión compartida entre pestañas.
+- `arranque.spec.ts`: aviso y reintentos mientras el servidor arranca, y recarga al publicarse una versión nueva.
 - `accesibilidad.spec.ts`: axe-core (WCAG 2.1 A y AA) no encuentra infracciones graves ni críticas.
 - `capturas.spec.ts`: guarda una captura por vista y proyecto en `e2e-resultados/capturas`; el CI las sube como artefacto `capturas`.
 
@@ -69,4 +72,4 @@ Las pruebas de `e2e/` usan Playwright y sirven `dist/frontend/browser` con un se
 
 ## Despliegue
 
-El frontend se despliega en Vercel. `vercel.json` reescribe todas las rutas a `index.html` para que funcione el enrutado de Angular.
+El frontend se despliega en Vercel. `vercel.json` reescribe las rutas de la aplicación a `index.html` para que funcione el enrutado de Angular; las que llevan extensión y las de `/.well-known/` responden 404 si no existen.
