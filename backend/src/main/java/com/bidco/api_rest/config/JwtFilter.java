@@ -1,5 +1,6 @@
 package com.bidco.api_rest.config;
 
+import com.bidco.api_rest.repository.TrabajadorRepository;
 import com.bidco.api_rest.repository.UsuarioRepository;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -25,9 +26,16 @@ public class JwtFilter extends OncePerRequestFilter {
      */
     public static final String ADMIN_CSRF_HEADER = "X-Requested-With";
     private static final String ADMIN_CSRF_VALUE = "BidCo";
+    public static final String SESION_ADMIN_ID = "adminId";
+    public static final String SESION_ADMIN_VERSION = "adminVersion";
+
+    private static final String ROL_USUARIO = "USER";
+    private static final String ROL_TRABAJADOR = "WORKER";
+    private static final String ROL_EXPERTO = "EXPERT";
 
     private final JwtUtil jwtUtil;
     private final UsuarioRepository usuarioRepository;
+    private final TrabajadorRepository trabajadorRepository;
 
     private static final List<String> PUBLIC_ROUTES = List.of(
             "POST:/api/usuarios",
@@ -48,9 +56,10 @@ public class JwtFilter extends OncePerRequestFilter {
             "GET:/api/sorteos/filtro"
     );
 
-    public JwtFilter(JwtUtil jwtUtil, UsuarioRepository usuarioRepository) {
+    public JwtFilter(JwtUtil jwtUtil, UsuarioRepository usuarioRepository, TrabajadorRepository trabajadorRepository) {
         this.jwtUtil = jwtUtil;
         this.usuarioRepository = usuarioRepository;
+        this.trabajadorRepository = trabajadorRepository;
     }
 
     @Override
@@ -128,23 +137,23 @@ public class JwtFilter extends OncePerRequestFilter {
         }
 
         request.setAttribute("authenticatedSubject", subject);
-        if ("USER".equals(role)) {
-            final Long userId;
-            try {
-                userId = Long.valueOf(subject);
-            } catch (NumberFormatException exception) {
-                sendError(response, HttpServletResponse.SC_UNAUTHORIZED, "Identidad de usuario inválida");
-                return;
-            }
-            // Un token sin versión (anterior a esta comprobación) cuenta como versión 0. Si la cuenta ya no
-            // existe, o su versión ha subido desde que se emitió el token, la sesión está revocada.
-            Integer versionDelToken = claims.get(JwtUtil.CLAIM_VERSION, Integer.class);
-            Optional<Integer> versionActual = usuarioRepository.findTokenVersionById(userId);
-            if (versionActual.isEmpty() || versionActual.get() != (versionDelToken == null ? 0 : versionDelToken)) {
-                sendError(response, HttpServletResponse.SC_UNAUTHORIZED, "La sesión ya no es válida. Inicia sesión de nuevo");
-                return;
-            }
-            request.setAttribute("authenticatedUserId", userId);
+        final Long cuentaId;
+        try {
+            cuentaId = Long.valueOf(subject);
+        } catch (NumberFormatException exception) {
+            sendError(response, HttpServletResponse.SC_UNAUTHORIZED, "Identidad de usuario inválida");
+            return;
+        }
+
+        // Un token sin versión (anterior a esta comprobación) cuenta como versión 0. Si la cuenta ya no
+        // existe, o su versión ha subido desde que se emitió el token, la sesión está revocada.
+        Integer versionDelToken = claims.get(JwtUtil.CLAIM_VERSION, Integer.class);
+        if (!esVersionVigente(versionActual(role, cuentaId), versionDelToken)) {
+            sendError(response, HttpServletResponse.SC_UNAUTHORIZED, "La sesión ya no es válida. Inicia sesión de nuevo");
+            return;
+        }
+        if (ROL_USUARIO.equals(role)) {
+            request.setAttribute("authenticatedUserId", cuentaId);
         }
 
         // No incluir la ejecución del controlador dentro del try de validación JWT:
@@ -152,28 +161,41 @@ public class JwtFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
+    private Optional<Integer> versionActual(String role, Long cuentaId) {
+        return switch (role) {
+            case ROL_USUARIO -> usuarioRepository.findTokenVersionById(cuentaId);
+            case ROL_TRABAJADOR -> trabajadorRepository.findTokenVersion(cuentaId, false);
+            case ROL_EXPERTO -> trabajadorRepository.findTokenVersion(cuentaId, true);
+            default -> Optional.empty();
+        };
+    }
+
+    private static boolean esVersionVigente(Optional<Integer> vigente, Integer presentada) {
+        return vigente.isPresent() && vigente.get() == (presentada == null ? 0 : presentada);
+    }
+
     private boolean hasRequiredRole(String path, String method, String role) {
         if (path.equals("/api/usuarios") || path.startsWith("/api/usuarios/")) {
-            return "USER".equals(role);
+            return ROL_USUARIO.equals(role);
         }
         if (path.equals("/api/pujas") || path.startsWith("/api/pujas/")
                 || path.equals("/api/pujas-sorteo") || path.startsWith("/api/pujas-sorteo/")) {
-            return "USER".equals(role);
+            return ROL_USUARIO.equals(role);
         }
         if (path.equals("/api/trabajadores") || path.startsWith("/api/trabajadores/")) {
-            return "WORKER".equals(role) || "EXPERT".equals(role);
+            return ROL_TRABAJADOR.equals(role) || ROL_EXPERTO.equals(role);
         }
         if (path.equals("/api/comentarios") || path.startsWith("/api/comentarios/")) {
-            return "GET".equalsIgnoreCase(method) || "EXPERT".equals(role);
+            return "GET".equalsIgnoreCase(method) || ROL_EXPERTO.equals(role);
         }
         if (path.equals("/api/subastas") || path.startsWith("/api/subastas/")) {
-            return "GET".equalsIgnoreCase(method) || "USER".equals(role);
+            return "GET".equalsIgnoreCase(method) || ROL_USUARIO.equals(role);
         }
         if (path.equals("/api/sorteos") || path.startsWith("/api/sorteos/")) {
             // Los sorteos se crean desde el área administrativa; los usuarios solo pueden consultarlos
             // y desencadenar el cierre de uno ya terminado.
             return "GET".equalsIgnoreCase(method)
-                    || ("PUT".equalsIgnoreCase(method) && path.matches("/api/sorteos/final/\\d+") && "USER".equals(role));
+                    || ("PUT".equalsIgnoreCase(method) && path.matches("/api/sorteos/final/\\d+") && ROL_USUARIO.equals(role));
         }
         // Denegar por defecto: una ruta nueva sin regla explícita no queda abierta a cualquier token.
         return false;
@@ -215,9 +237,16 @@ public class JwtFilter extends OncePerRequestFilter {
         return ADMIN_CSRF_VALUE.equals(request.getHeader(ADMIN_CSRF_HEADER));
     }
 
+    /**
+     * La sesión se contrasta con la cuenta en cada petición: solo vale si sigue siendo de administración (nunca de
+     * experto) y no ha cambiado de contraseña desde que se abrió.
+     */
     private boolean hasAdminSession(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
-        return session != null && session.getAttribute("adminId") != null;
+        return session != null
+                && session.getAttribute(SESION_ADMIN_ID) instanceof Long adminId
+                && esVersionVigente(trabajadorRepository.findTokenVersion(adminId, false),
+                        (Integer) session.getAttribute(SESION_ADMIN_VERSION));
     }
 
     private void sendError(HttpServletResponse response, int status, String message) throws IOException {

@@ -17,10 +17,12 @@
     
     <div class="input-group">
       <label for="exp-pass">Contraseña Temporal</label>
-      <input id="exp-pass" type="password" [(ngModel)]="expert.contrasena" name="contraseña" required />
+      <input id="exp-pass" type="password" [(ngModel)]="expert.contrasena" name="contraseña" required minlength="10" maxlength="100" autocomplete="new-password" />
+      <small>Mínimo 10 caracteres.</small>
     </div>
     
     @if (message) { <div class="alert-success">{{ message }}</div> }
+    @if (error) { <div class="alert-error" role="alert">{{ error }}</div> }
     @if (formularioInvalido) { <div class="alert-error">Faltan datos o son inválidos. Revisa el formulario.</div> }
     
     <button class="btn-admin" type="submit">Registrar Experto</button>

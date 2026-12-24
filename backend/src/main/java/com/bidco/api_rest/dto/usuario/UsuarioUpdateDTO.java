@@ -12,6 +12,7 @@ public class UsuarioUpdateDTO {
 
     @NotNull(message = "El correo electrónico no puede ser nulo")
     @Email(message = "El correo electrónico debe ser válido")
+    @Size(max = 254, message = "El correo es demasiado largo")
     private String correoElectronico;
 
     @NotNull(message = "La ciudad no puede ser nula")
@@ -30,9 +31,21 @@ public class UsuarioUpdateDTO {
     private int numeroPiso;
 
     // LetraPiso es opcional
+    @Size(max = 10, message = "La letra no puede superar los 10 caracteres")
     private String letraPiso;
 
+    /** Solo hace falta si cambia el correo. */
+    @Size(max = 100, message = "La contraseña actual no es válida")
+    private String contrasenaActual;
+
     // Getters y setters
+
+    public String getContrasenaActual() {
+        return contrasenaActual;
+    }
+    public void setContrasenaActual(String contrasenaActual) {
+        this.contrasenaActual = contrasenaActual;
+    }
 
     public String getNombreUsuario() {
         return nombreUsuario;

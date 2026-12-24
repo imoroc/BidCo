@@ -10,7 +10,7 @@ function vercel(scriptSrc, estilos = "'self' 'unsafe-inline'") {
     headers: [{
       source: '/(.*)',
       headers: [{
-        key: 'Content-Security-Policy-Report-Only',
+        key: 'Content-Security-Policy',
         value: `default-src 'self'; script-src ${scriptSrc}; style-src ${estilos}`
       }]
     }]
@@ -71,4 +71,9 @@ test('avisa de estilos en línea si style-src no los permite', () => {
 
 test('falla si no hay cabecera de CSP', () => {
   assert.throws(() => leerCsp({ headers: [] }), /ninguna cabecera/);
+});
+
+test('no da por buena una CSP que solo avisa', () => {
+  const headers = [{ source: '/(.*)', headers: [{ key: 'Content-Security-Policy-Report-Only', value: "default-src 'self'" }] }];
+  assert.throws(() => leerCsp({ headers }), /no tiene ninguna cabecera/);
 });

@@ -37,6 +37,7 @@ Opcionales (con su valor por defecto):
 | `SESSION_COOKIE_SECURE` | `true` | En local sin HTTPS: `false`. |
 | `CLOUDINARY_CLOUD_NAME` | `dwgi3kagx` | Nombre de la nube de Cloudinary (no es un secreto). |
 | `SWAGGER_ENABLED` | `false` | Activa `/swagger-ui.html`. |
+| `CLIENT_IP_HEADER` | vacío | Cabecera en la que el proxy pone la IP real del cliente. En Render se usa `CF-Connecting-IP` sin configurarla. |
 | `BREVO_API_KEY` | vacío | Clave de Brevo para enviar el correo de recuperación. |
 | `MAIL_FROM` | vacío | Remitente verificado en Brevo. |
 | `MAIL_FROM_NAME` | `BidCo` | Nombre del remitente. |

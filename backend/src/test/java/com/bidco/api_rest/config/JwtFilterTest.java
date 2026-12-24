@@ -1,5 +1,6 @@
 package com.bidco.api_rest.config;
 
+import com.bidco.api_rest.repository.TrabajadorRepository;
 import com.bidco.api_rest.repository.UsuarioRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,11 +27,15 @@ class JwtFilterTest {
 
     private final JwtUtil jwtUtil = new JwtUtil("k".repeat(40), 3_600_000L);
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
-    private final JwtFilter filter = new JwtFilter(jwtUtil, usuarios);
+    private final TrabajadorRepository trabajadores = mock(TrabajadorRepository.class);
+    private final JwtFilter filter = new JwtFilter(jwtUtil, usuarios, trabajadores);
 
     @BeforeEach
     void cuentaSieteConVersionCero() {
         when(usuarios.findTokenVersionById(7L)).thenReturn(Optional.of(0));
+        when(trabajadores.findTokenVersion(7L, false)).thenReturn(Optional.of(0));
+        when(trabajadores.findTokenVersion(1L, false)).thenReturn(Optional.of(0));
+        when(trabajadores.findTokenVersion(7L, true)).thenReturn(Optional.of(0));
     }
 
     private int ejecutar(String metodo, String ruta, String rol, MockHttpSession sesion, String csrf) throws Exception {
@@ -196,5 +201,50 @@ class JwtFilterTest {
         filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
 
         verify(usuarios, never()).findTokenVersionById(7L);
+    }
+
+    private int comoExperto(String token) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/trabajadores/7");
+        request.addHeader("Authorization", "Bearer " + token);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        return chain.getRequest() != null ? PASA : response.getStatus();
+    }
+
+    @Test
+    void cambiarLaContrasenaDeUnExpertoRevocaSusTokens() throws Exception {
+        when(trabajadores.findTokenVersion(7L, true)).thenReturn(Optional.of(1));
+
+        assertEquals(401, comoExperto(jwtUtil.generateToken("7", "EXPERT", 0)));
+        assertEquals(PASA, comoExperto(jwtUtil.generateToken("7", "EXPERT", 1)));
+    }
+
+    @Test
+    void unExpertoQueYaNoLoEsPierdeElAcceso() throws Exception {
+        when(trabajadores.findTokenVersion(7L, true)).thenReturn(Optional.empty());
+
+        assertEquals(401, comoExperto(jwtUtil.generateToken("7", "EXPERT", 0)));
+    }
+
+    @Test
+    void laSesionDeUnExpertoNoAbreElAreaDeAdministracion() throws Exception {
+        MockHttpSession deExperto = new MockHttpSession();
+        deExperto.setAttribute(JwtFilter.SESION_ADMIN_ID, 9L);
+        when(trabajadores.findTokenVersion(9L, false)).thenReturn(Optional.empty());
+        when(trabajadores.findTokenVersion(9L, true)).thenReturn(Optional.of(0));
+
+        assertEquals(403, ejecutar("POST", "/api/trabajadores", NONE, deExperto, "BidCo"));
+        assertEquals(401, ejecutar("POST", "/api/admin/sorteos", NONE, deExperto, "BidCo"));
+    }
+
+    @Test
+    void cambiarLaContrasenaCierraLasSesionesDeAdministracion() throws Exception {
+        MockHttpSession antigua = new MockHttpSession();
+        antigua.setAttribute(JwtFilter.SESION_ADMIN_ID, 1L);
+        antigua.setAttribute(JwtFilter.SESION_ADMIN_VERSION, 0);
+        when(trabajadores.findTokenVersion(1L, false)).thenReturn(Optional.of(1));
+
+        assertEquals(401, ejecutar("POST", "/api/admin/sorteos", NONE, antigua, "BidCo"));
     }
 }

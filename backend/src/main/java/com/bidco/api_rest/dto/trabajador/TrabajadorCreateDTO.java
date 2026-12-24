@@ -17,7 +17,7 @@ public class TrabajadorCreateDTO {
     private String correoElectronico;
 
     @NotNull(message = "La contraseña no puede ser nula")
-    @Size(min = 6, max = 100, message = "La contraseña debe tener entre 6 y 100 caracteres")
+    @Size(min = 10, max = 100, message = "La contraseña debe tener entre 10 y 100 caracteres")
      @JsonProperty("contrasena")
     private String contraseña;
 

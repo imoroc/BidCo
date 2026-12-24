@@ -30,6 +30,14 @@ export class ProfileDatosComponent implements OnInit {
     puntos: 0,
   };
 
+  /** Cambiar el correo pide la contraseña: con él se podría restablecer y quedarse con la cuenta. */
+  private correoGuardado = '';
+  contrasenaParaCorreo = '';
+
+  get cambiaElCorreo(): boolean {
+    return (this.user.correoElectronico ?? '').toLowerCase() !== this.correoGuardado.toLowerCase();
+  }
+
   updateMessage: string = '';
   errorMessage: string = '';
 
@@ -54,6 +62,7 @@ export class ProfileDatosComponent implements OnInit {
     // Si hay usuario almacenado pero falta información
     if (storedUser) {
       this.user = JSON.parse(storedUser);
+      this.correoGuardado = this.user.correoElectronico ?? '';
       if (!this.user.nombreUsuario) { // Verifica un campo obligatorio
         this.loadUserFromBackend();
       }
@@ -68,6 +77,7 @@ export class ProfileDatosComponent implements OnInit {
       this.userService.getUserById(userId).subscribe({
         next: (user) => {
           this.user = user;
+          this.correoGuardado = user.correoElectronico;
           this.authService.setUser(user);
         },
         error: (err) => console.error('Error cargando usuario:', err)
@@ -84,16 +94,15 @@ export class ProfileDatosComponent implements OnInit {
       calle: this.user.calle,
       numeroPiso: this.user.numeroPiso,
       letraPiso: this.user.letraPiso,
-      // Campos requeridos por el backend pero no editables
-      pais: this.user.pais,
-      saldo: this.user.saldo,
-      puntos: this.user.puntos,
-      contrasena: this.user.contrasena // Mantenemos la contraseña actual
+      ...(this.cambiaElCorreo ? { contrasenaActual: this.contrasenaParaCorreo } : {})
     };
+    this.errorMessage = '';
   
     this.userService.updateUser(this.user.usuarioID, updatedData).subscribe({
       next: (response) => {
         this.authService.setUser(response);
+        this.correoGuardado = response.correoElectronico;
+        this.contrasenaParaCorreo = '';
         this.updateMessage = '¡Datos actualizados!';
         setTimeout(() => this.updateMessage = '', 3000);
       },

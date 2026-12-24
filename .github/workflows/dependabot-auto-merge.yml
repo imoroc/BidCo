@@ -17,7 +17,8 @@ jobs:
   auto-merge:
     name: Merge si es Dependabot y CI verde
     runs-on: ubuntu-latest
-    if: github.actor == 'dependabot[bot]'
+    # El autor de la PR, no quien lanza el evento: una acción de Dependabot sobre una PR ajena cumpliría lo segundo.
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
  
     steps:
       - name: Obtener metadatos del PR de Dependabot

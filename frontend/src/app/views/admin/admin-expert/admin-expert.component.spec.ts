@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -23,5 +23,15 @@ describe('AdminExpertComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('muestra el motivo si el servidor rechaza el alta', () => {
+    component.submit({ valid: true });
+
+    TestBed.inject(HttpTestingController).expectOne(r => r.method === 'POST')
+      .flush({ message: 'Ya existe' }, { status: 409, statusText: 'Conflict' });
+
+    expect(component.error).toBe('Ya existe');
+    expect(component.message).toBe('');
   });
 });

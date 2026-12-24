@@ -22,11 +22,14 @@ export class AdminExpertComponent {
   };
   formularioInvalido = false;
   message: string = '';
+  error = '';
 
   constructor(private adminSvc: AdminService) {}
 
   submit(form:any): void {
     this.formularioInvalido = false;
+    this.message = '';
+    this.error = '';
 
     if (!form.valid) {
         this.formularioInvalido = true;
@@ -39,9 +42,9 @@ export class AdminExpertComponent {
         // Opcional: limpiar el formulario
         this.expert = { nombreUsuario: '', correoElectronico: '', contrasena: '', experto: true };
       },
-      //error: (err: Error) => {
-      //  this.message = 'Error: ' + err.message;
-      //}
+      error: (err) => {
+        this.error = err.error?.message || 'No se ha podido registrar al experto.';
+      }
     });
   }
 }

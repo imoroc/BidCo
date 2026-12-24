@@ -4,7 +4,9 @@ import com.bidco.api_rest.config.LoginRateLimiter;
 import com.bidco.api_rest.dto.trabajador.LoginTrabajadorDTO;
 import com.bidco.api_rest.dto.trabajador.TrabajadorCreateDTO;
 import com.bidco.api_rest.dto.trabajador.TrabajadorResponseDTO;
+import com.bidco.api_rest.dto.trabajador.TrabajadorUpdateDTO;
 import com.bidco.api_rest.exception.AuthenticationFailedException;
+import com.bidco.api_rest.exception.ContrasenaActualIncorrectaException;
 import com.bidco.api_rest.exception.ForbiddenException;
 import com.bidco.api_rest.service.contract.TrabajadorService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,44 +37,40 @@ public class TrabajadorController {
         return trabajadorService.registrarTrabajador(trabajadorCreateDTO);
     }
 
-    // Actualizar trabajador (PUT)
+    // Actualizar la propia cuenta (PUT)
     @PutMapping
     public TrabajadorResponseDTO actualizarTrabajador(
-            @Valid @RequestBody TrabajadorCreateDTO trabajadorCreateDTO,
+            @Valid @RequestBody TrabajadorUpdateDTO datos,
+            @RequestAttribute("authenticatedSubject") String authenticatedSubject,
+            HttpServletRequest request) {
+        Long solicitanteId = identidad(authenticatedSubject);
+        // Limita los intentos con la contraseña actual por si alguien usa un token robado.
+        return loginRateLimiter.ejecutar("worker-cuenta", authenticatedSubject, request.getRemoteAddr(),
+                ContrasenaActualIncorrectaException.class,
+                () -> trabajadorService.actualizarTrabajador(solicitanteId, datos));
+    }
+
+    // Consultar la propia cuenta (GET)
+    @GetMapping("/{id}")
+    public TrabajadorResponseDTO buscarTrabajadorPorId(
+            @PathVariable Long id,
             @RequestAttribute("authenticatedSubject") String authenticatedSubject) {
-        Long solicitanteId;
+        return trabajadorService.buscarTrabajadorPorId(id, identidad(authenticatedSubject));
+    }
+
+    private static Long identidad(String authenticatedSubject) {
         try {
-            solicitanteId = Long.valueOf(authenticatedSubject);
+            return Long.valueOf(authenticatedSubject);
         } catch (NumberFormatException exception) {
             throw new ForbiddenException("Identidad no válida");
         }
-        return trabajadorService.actualizarTrabajador(solicitanteId, trabajadorCreateDTO);
-    }
-
-    // Buscar trabajador por ID (GET)
-    @GetMapping("/{id}")
-    public TrabajadorResponseDTO buscarTrabajadorPorId(@PathVariable Long id) {
-        return trabajadorService.buscarTrabajadorPorId(id);
-    }
-
-    // Buscar trabajador por nombre de usuario (GET)
-    @GetMapping("/buscar")
-    public TrabajadorResponseDTO buscarTrabajadorPorNombreUsuario(@RequestParam String nombreUsuario) {
-        return trabajadorService.buscarTrabajadorPorNombreUsuario(nombreUsuario);
     }
 
     @PostMapping("/login")
     public Map<String, String> login(@Valid @RequestBody LoginTrabajadorDTO loginDTO, HttpServletRequest request) {
-        String key = loginRateLimiter.key("worker", loginDTO.getIdentificador(), request.getRemoteAddr());
-        loginRateLimiter.assertAllowed(key);
-        String token;
-        try {
-            token = trabajadorService.login(loginDTO);
-        } catch (AuthenticationFailedException exception) {
-            loginRateLimiter.recordFailure(key);
-            throw exception;
-        }
-        loginRateLimiter.reset(key);
+        String token = loginRateLimiter.ejecutar("worker", loginDTO.getIdentificador(), request.getRemoteAddr(),
+                AuthenticationFailedException.class, () -> trabajadorService.login(loginDTO));
+
         Map<String, String> response = new HashMap<>();
         response.put("token", token);
         return response;

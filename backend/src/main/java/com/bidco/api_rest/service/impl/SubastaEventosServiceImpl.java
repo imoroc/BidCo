@@ -32,9 +32,13 @@ public class SubastaEventosServiceImpl implements SubastaEventosService {
     public static final long CADUCIDAD_MS = Duration.ofMinutes(5).toMillis();
     public static final int MAX_POR_SUBASTA = 200;
     public static final int MAX_TOTAL = 2000;
+    /** Holgado para varias personas tras una misma conexión, pero lejos de los otros dos topes. */
+    public static final int MAX_POR_DIRECCION = 20;
 
     private final SubastaRepository subastaRepository;
     private final Map<Long, Set<SseEmitter>> suscriptores = new ConcurrentHashMap<>();
+    private final Map<SseEmitter, String> direcciones = new ConcurrentHashMap<>();
+    private final Map<String, Integer> porDireccion = new ConcurrentHashMap<>();
     private final AtomicInteger total = new AtomicInteger();
 
     public SubastaEventosServiceImpl(SubastaRepository subastaRepository) {
@@ -42,18 +46,19 @@ public class SubastaEventosServiceImpl implements SubastaEventosService {
     }
 
     @Override
-    public SseEmitter suscribir(Long subastaId) {
+    public SseEmitter suscribir(Long subastaId, String direccion) {
         Subasta subasta = subastaRepository.findById(subastaId)
                 .orElseThrow(() -> new EntityNotFoundException("La subasta no existe"));
         if (!subasta.isSubastaNormal()) {
             throw new ForbiddenException("Las subastas a ciegas no emiten el precio en directo");
         }
         Set<SseEmitter> grupo = suscriptores.get(subastaId);
-        if (total.get() >= MAX_TOTAL || (grupo != null && grupo.size() >= MAX_POR_SUBASTA)) {
+        if (total.get() >= MAX_TOTAL || (grupo != null && grupo.size() >= MAX_POR_SUBASTA) || !reservar(direccion)) {
             throw new TooManyRequestsException("Demasiadas conexiones abiertas. Recarga la página en unos segundos");
         }
 
         SseEmitter emitter = new SseEmitter(CADUCIDAD_MS);
+        direcciones.put(emitter, direccion);
         emitter.onCompletion(() -> retirar(subastaId, emitter));
         emitter.onTimeout(emitter::complete);
         emitter.onError(error -> retirar(subastaId, emitter));
@@ -114,10 +119,20 @@ public class SubastaEventosServiceImpl implements SubastaEventosService {
         }
     }
 
+    private boolean reservar(String direccion) {
+        boolean[] cabe = {true};
+        porDireccion.merge(direccion, 1, (abiertas, una) -> {
+            cabe[0] = abiertas < MAX_POR_DIRECCION;
+            return cabe[0] ? abiertas + una : abiertas;
+        });
+        return cabe[0];
+    }
+
     private void retirar(Long subastaId, SseEmitter emitter) {
         Set<SseEmitter> grupo = suscriptores.get(subastaId);
         if (grupo != null && grupo.remove(emitter)) {
             total.decrementAndGet();
+            porDireccion.computeIfPresent(direcciones.remove(emitter), (ip, abiertas) -> abiertas > 1 ? abiertas - 1 : null);
             if (grupo.isEmpty()) {
                 suscriptores.remove(subastaId, grupo);
             }

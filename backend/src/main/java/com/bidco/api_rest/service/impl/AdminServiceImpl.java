@@ -53,7 +53,7 @@ public class AdminServiceImpl implements AdminService {
     }
 
     @Override
-    public void login(AdminLoginDTO dto, HttpSession session) {
+    public Trabajador login(AdminLoginDTO dto) {
         if (dto == null || dto.getUsername() == null || dto.getPassword() == null) {
             throw new AuthenticationFailedException(CREDENCIALES_INCORRECTAS);
         }
@@ -65,11 +65,11 @@ public class AdminServiceImpl implements AdminService {
         String hash = admin != null ? admin.getContraseña() : DUMMY_HASH;
         boolean passwordOk = passwordEncoder.matches(dto.getPassword(), hash);
 
-        if (admin == null || !passwordOk || admin.isExperto() != dto.getRol()) {
+        if (admin == null || !passwordOk || admin.isExperto()) {
             throw new AuthenticationFailedException(CREDENCIALES_INCORRECTAS);
         }
 
-        session.setAttribute("adminId", admin.getTrabajadorID());
+        return admin;
     }
 
     @Override
@@ -78,7 +78,7 @@ public class AdminServiceImpl implements AdminService {
         if (adminId == null) {
             throw new IllegalArgumentException("No autenticado como admin");
         }
-        // Los expertos comparten la sesión de /api/admin, pero moderar es cosa de la administración.
+        // El filtro ya exige una cuenta de administración; se repite aquí porque retirar una subasta mueve saldo.
         boolean esAdministrador = trabajadorRepo.findById(adminId).filter(t -> !t.isExperto()).isPresent();
         if (!esAdministrador) {
             throw new ForbiddenException("Solo la administración puede retirar subastas");

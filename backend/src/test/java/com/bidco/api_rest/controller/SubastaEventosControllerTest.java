@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.math.BigDecimal;
@@ -52,7 +53,18 @@ class SubastaEventosControllerTest {
     }
 
     private MvcResult abrir() throws Exception {
-        return mvc.perform(get("/api/subastas/7/eventos"))
+        return abrirDesde("10.0.0.1");
+    }
+
+    private static RequestPostProcessor desde(String ip) {
+        return peticion -> {
+            peticion.setRemoteAddr(ip);
+            return peticion;
+        };
+    }
+
+    private MvcResult abrirDesde(String ip) throws Exception {
+        return mvc.perform(get("/api/subastas/7/eventos").with(desde(ip)))
                 .andExpect(request().asyncStarted())
                 .andReturn();
     }
@@ -107,7 +119,7 @@ class SubastaEventosControllerTest {
     void sePuedenAbrirVariasConexionesPeroConUnTopePorSubasta() throws Exception {
         subasta(true);
         for (int i = 0; i < SubastaEventosServiceImpl.MAX_POR_SUBASTA; i++) {
-            abrir();
+            abrirDesde("10.0.1." + i);
         }
 
         mvc.perform(get("/api/subastas/7/eventos")).andExpect(status().isTooManyRequests());
@@ -122,5 +134,16 @@ class SubastaEventosControllerTest {
         servicio.latido();
 
         assertTrue(flujo.getResponse().getContentAsString().contains(":latido"));
+    }
+
+    @Test
+    void unaSolaIpNoPuedeAgotarLasConexionesDeLosDemas() throws Exception {
+        subasta(true);
+        for (int i = 0; i < SubastaEventosServiceImpl.MAX_POR_DIRECCION; i++) {
+            abrir();
+        }
+
+        mvc.perform(get("/api/subastas/7/eventos").with(desde("10.0.0.1"))).andExpect(status().isTooManyRequests());
+        abrirDesde("10.0.0.2");
     }
 }

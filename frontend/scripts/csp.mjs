@@ -26,11 +26,11 @@ export function analizarIndex(html) {
   return { scripts, manejadores, estilosEnLinea };
 }
 
-/** Devuelve la lista de directivas de la CSP (enforced o Report-Only) de vercel.json. */
+/** Directivas de la CSP de vercel.json. No vale Report-Only: esa variante avisa, pero no bloquea nada. */
 export function leerCsp(vercel) {
   for (const regla of vercel.headers ?? []) {
     for (const cabecera of regla.headers ?? []) {
-      if (/^content-security-policy(-report-only)?$/i.test(cabecera.key)) {
+      if (/^content-security-policy$/i.test(cabecera.key)) {
         const directivas = {};
         for (const parte of cabecera.value.split(';')) {
           const [nombre, ...valores] = parte.trim().split(/\s+/);

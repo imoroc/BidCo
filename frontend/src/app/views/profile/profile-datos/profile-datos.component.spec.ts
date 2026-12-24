@@ -25,6 +25,34 @@ describe('ProfileDatosComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  describe('cambio de correo', () => {
+    const guardar = () => {
+      component.saveChanges();
+      return TestBed.inject(HttpTestingController).expectOne(r => r.method === 'PUT').request.body;
+    };
+
+    beforeEach(() => {
+      component.user = { ...component.user, usuarioID: 5, correoElectronico: 'ana@example.com' };
+      component['correoGuardado'] = 'ana@example.com';
+    });
+
+    it('no pide ni envía la contraseña si el correo es el mismo', () => {
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('#contrasenaParaCorreo')).toBeNull();
+      expect(guardar().contrasenaActual).toBeUndefined();
+    });
+
+    it('pide la contraseña y la envía si cambia', () => {
+      component.user.correoElectronico = 'otra@example.com';
+      component.contrasenaParaCorreo = 'c'.repeat(12);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('#contrasenaParaCorreo')).not.toBeNull();
+      expect(guardar().contrasenaActual).toBe('c'.repeat(12));
+    });
+  });
+
   describe('cambio de contraseña', () => {
     let tokenAnterior: string | null;
 

@@ -12,13 +12,35 @@
 
 ## Límite de intentos (`LoginRateLimiter`)
 
-- Cuenta los intentos fallidos por usuario e IP en una ventana de 15 minutos (máximo 5) y
-  protege el inicio de sesión, el de administración y el cambio de contraseña.
+- Cuenta los intentos fallidos por usuario e IP en una ventana de 15 minutos (máximo 5) y protege el inicio de
+  sesión, el de administración, el cambio de contraseña y de correo, y el borrado de la cuenta.
+- Además cuenta los de cada cuenta sumando todas las IP (máximo 50), para un ataque repartido. Es alto a propósito:
+  un tope bajo permitiría a cualquiera bloquear el acceso de otra persona fallando a posta.
+- El intento se cuenta antes de comprobar la contraseña, en un solo paso. Contarlo después dejaba pasar un aluvión
+  de peticiones simultáneas, porque ninguna había fallado todavía.
 - El estado vive **en memoria** del proceso: se reinicia en cada despliegue o reinicio y no se
   comparte entre instancias. Con varias instancias del backend, cada una llevaría su propia cuenta
   y el límite efectivo sería mayor.
 - Si se escala a varias instancias habría que moverlo a un almacén compartido (Redis o una tabla
   en PostgreSQL) o a un limitador en el proxy.
+
+## IP del cliente (`IpClienteFilter`)
+
+- Todos los límites dependen de la IP, y `X-Forwarded-For` la escribe en parte el cliente: el proxy añade su valor
+  detrás del que llegue. Con `forward-headers-strategy=framework`, Spring tomaba el primero, así que bastaba cambiar
+  esa cabecera en cada petición para no agotar nunca un límite.
+- Ahora se usa la cabecera que el proxy sobrescribe siempre. En Render, detrás de Cloudflare, es `CF-Connecting-IP` y
+  se activa sola (variable `RENDER`, que define la plataforma). En otro proveedor se indica en `CLIENT_IP_HEADER`;
+  poner ahí una cabecera que el proxy no sobrescriba reabriría el problema.
+- Sin ella se usa la que resuelve Tomcat (`native`), que recorre `X-Forwarded-For` desde el final.
+- De una IPv6 se toma el prefijo /64, lo que recibe cada conexión: la dirección completa se puede cambiar a voluntad.
+
+## Rutas canónicas (`RutaCanonicaFilter`)
+
+- Los permisos y los límites comparan el texto de la URL, pero Spring la decodifica y le quita los parámetros `;x=1`
+  antes de elegir el controlador. `/recargar-sald%6f` llegaba al controlador sin pasar por su límite.
+- Se responde 400 a cualquier ruta con caracteres fuera de letras, números, `.`, `_` y `-`. Una ruta nueva no puede
+  llevar texto libre en la URL: va en la consulta o en el cuerpo.
 
 ## Límite general de peticiones (`RateLimitFilter`)
 
@@ -52,9 +74,11 @@
 
 ## CSP del frontend (`vercel.json`)
 
-- Se publica como `Content-Security-Policy-Report-Only`: el navegador avisa en la consola de las
-  infracciones, pero no bloquea nada. Orígenes permitidos: el propio sitio, la API en Render y las
+- Se aplica (`Content-Security-Policy`), no solo avisa. Orígenes permitidos: el propio sitio, la API en Render y las
   imágenes de Cloudinary (más `data:` y `blob:` para las vistas previas de imagen).
+- Cloudinary está también en `connect-src`: el service worker pide las imágenes con `fetch`, y esas peticiones se
+  rigen por esa directiva y no por `img-src`.
+- El servidor de las pruebas e2e envía las mismas cabeceras que `vercel.json`, así que un recurso bloqueado las rompe.
 - `style-src` mantiene `'unsafe-inline'` porque Angular inserta los estilos de los componentes en
   elementos `<style>`. Quitarlo exige un nonce (`ngCspNonce`) que Vercel no genera con un sitio estático.
 - El build de producción inserta un `<script>` en línea (Beasties) que activa el CSS no crítico; con
@@ -63,8 +87,6 @@
   pintado). `npm run csp:comprobar` lo verifica tras el build en el CI: falla si el hash deja de coincidir
   con el script real (por ejemplo, al subir Angular) o si aparece un manejador `on…=` en `index.html`.
   Si falla, se copia el hash nuevo que muestra el error a `frontend/vercel.json`.
-- Pasos pendientes: navegar por todas las vistas con la consola abierta, corregir lo que se vea
-  y, cuando no queden avisos, cambiar la cabecera a `Content-Security-Policy`.
 - `Cross-Origin-Opener-Policy: same-origin` ya se aplica. HSTS lo añade Vercel en su dominio.
 
 ## Revocación de sesiones de usuario
@@ -80,7 +102,14 @@
   existentes: nadie pierde la sesión al desplegar.
 - No se acortó la vida del JWT (24 h) porque, sin *refresh token*, obligaría a volver a entrar a mitad de
   una subasta. Con la revocación cubierta, acortarla solo tiene sentido junto a una renovación silenciosa.
-- Los tokens de trabajadores y expertos no se revocan por este mecanismo.
+- Trabajadores y expertos usan el mismo mecanismo (`trabajador.token_version`, migración V8). La consulta exige además
+  que la cuenta conserve el rol del token.
+
+## JWT comprimidos y cifrados
+
+- JJWT 0.13 tiene un fallo sin versión corregida (CVE-2026-142242): al descomprimir un token cifrado no limita el
+  tamaño y puede agotar la memoria. La API solo emite tokens firmados y sin comprimir, así que `JwtUtil` rechaza antes
+  de procesarlos los que no tienen tres partes o son muy largos, y quita del lector los algoritmos de compresión.
 
 ## Sesión de administración persistente (Spring Session JDBC)
 
@@ -92,6 +121,10 @@
   `spring-session-jdbc`), con `spring.session.jdbc.initialize-schema=never`. Spring borra las caducadas cada minuto.
 - El nombre de la cookie pasa de `JSESSIONID` a `SESSION`: las sesiones abiertas en el momento del despliegue se
   pierden una vez y el administrador tiene que volver a entrar.
+- La sesión se contrasta con la cuenta en cada petición: tiene que seguir siendo de administración, no de experto, y no
+  haber cambiado de contraseña. Antes bastaba con que la sesión existiera, y un experto podía abrir una y dar de alta
+  administradores.
+- Se crea al acertar la contraseña, no antes: cada intento fallido dejaba una fila. `POST /api/admin/logout` la borra.
 - Solo el panel de administración usa sesiones: el resto de la API es sin estado (JWT), así que la tabla solo
   recibe filas cuando un administrador inicia sesión.
 
@@ -147,7 +180,7 @@
 ## Moderación de subastas
 
 - La administración puede retirar una subasta (`POST /api/admin/subastas/{id}/retirar`, con un motivo obligatorio de
-  hasta 500 caracteres). Las cuentas de experto comparten la sesión de `/api/admin`, pero reciben 403.
+  hasta 500 caracteres). Las cuentas de experto no pueden abrir sesión de administración.
 - Se borra, no se oculta: ocultar exige una migración y tocar todas las consultas de listados. El registro de quién
   la retiró y por qué queda en el log del servidor (el motivo va sin saltos de línea, para evitar inyección en el
   registro). Si se quiere conservar el histórico, es una PR aparte con migración.

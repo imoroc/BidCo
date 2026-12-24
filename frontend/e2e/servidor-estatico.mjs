@@ -4,6 +4,10 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 
+// Las mismas cabeceras que en producción: si la CSP bloquea algo, las pruebas lo notan.
+const { headers: reglas } = JSON.parse(await readFile('vercel.json', 'utf8'));
+const CABECERAS = Object.fromEntries(reglas.flatMap(regla => regla.headers).map(({ key, value }) => [key, value]));
+
 const RAIZ = resolve('dist/frontend/browser');
 const PUERTO = Number(process.argv[2] ?? 4300);
 const TIPOS = {
@@ -47,5 +51,5 @@ createServer(async (peticion, respuesta) => {
     respuesta.writeHead(404).end();
     return;
   }
-  respuesta.writeHead(200, { 'Content-Type': TIPOS[extension] ?? 'text/html; charset=utf-8' }).end(contenido);
+  respuesta.writeHead(200, { ...CABECERAS, 'Content-Type': TIPOS[extension] ?? 'text/html; charset=utf-8' }).end(contenido);
 }).listen(PUERTO, () => console.log(`Sirviendo ${RAIZ} en http://localhost:${PUERTO}`));

@@ -40,6 +40,8 @@ export interface UsuarioUpdate {
   calle: string;
   numeroPiso: number;
   letraPiso?: string;
+  /** Solo hace falta si cambia el correo. */
+  contrasenaActual?: string;
 }
 
 export interface Privacidad {

@@ -36,7 +36,6 @@ export class ExpertCommentsComponent {
 
         this.expertService.getExpertoById(this.comment.trabajadorID).subscribe({
             next: (data) => {
-                console.log(data)
                 this.expert = data
             }
         })

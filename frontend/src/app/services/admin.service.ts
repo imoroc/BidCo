@@ -47,6 +47,11 @@ export class AdminService {
     );
   }
 
+  /** Cierra la sesión en el servidor: borrar solo el estado del navegador dejaría viva la cookie. */
+  cerrarSesion(): Observable<void> {
+    return this.http.post<void>(`${this.api}/logout`, null, { withCredentials: true, headers: this.adminHeaders });
+  }
+
   createSorteo(sorteo: any, imagen: File | null) {
     const formData = new FormData();
     formData.append('sorteo', new Blob([JSON.stringify({

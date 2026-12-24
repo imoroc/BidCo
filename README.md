@@ -236,21 +236,21 @@ Todas las rutas cuelgan de `/api`. Con `SWAGGER_ENABLED=true` la documentación 
 | Comentarios | `GET /comentarios/{id}`, `GET /comentarios/subasta/{subastaId}` | Público |
 | | `POST /comentarios/nuevo`, `PUT /comentarios/editar/{id}` | Experto |
 | Trabajadores | `POST /trabajadores/login` | Público |
-| | `PUT /trabajadores`, `GET /trabajadores/{id}`, `GET /trabajadores/buscar` | Trabajador o experto |
+| | `PUT /trabajadores` (con la contraseña actual), `GET /trabajadores/{id}` | Trabajador o experto |
 | | `POST /trabajadores` (alta) | Administración |
-| Administración | `POST /admin/login`, `POST /admin/sorteos` | Sesión de administración |
+| Administración | `POST /admin/login`, `POST /admin/logout`, `POST /admin/sorteos`, `POST /admin/subastas/{id}/retirar` | Sesión de administración |
 | Estado | `GET /ping` | Público |
 | Salud | `GET /actuator/health` (sin detalles) | Público |
 
 ## Seguridad
 
-- **Autenticación:** tokens JWT firmados con HS256 (el secreto debe tener al menos 32 bytes) y contraseñas con BCrypt. La administración usa una sesión de servidor con cookie `Secure` y cabecera anti-CSRF obligatoria; la sesión se guarda en PostgreSQL (Spring Session JDBC), así que sobrevive a un reinicio del servicio.
-- **Revocación de sesiones de usuario:** el token lleva una versión de sesión que se comprueba en cada petición. Sube al cambiar o restablecer la contraseña y al eliminar la cuenta, y los tokens anteriores dejan de valer. La vida del token sigue siendo de 24 horas.
+- **Autenticación:** tokens JWT firmados con HMAC (el secreto debe tener al menos 32 bytes) y contraseñas con BCrypt. Se rechazan los tokens sin firmar, cifrados o comprimidos. La administración usa una sesión de servidor con cookie `Secure` y cabecera anti-CSRF obligatoria, solo para cuentas que no sean de experto; se guarda en PostgreSQL (Spring Session JDBC), así que sobrevive a un reinicio, y se cierra también en el servidor al salir.
+- **Revocación de sesiones:** cada token y cada sesión de administración llevan una versión que se comprueba en cada petición, para usuarios, expertos y administración. Sube al cambiar o restablecer la contraseña y al eliminar la cuenta, y lo anterior deja de valer. La vida del token sigue siendo de 24 horas.
 - **Autorización por rol:** un filtro comprueba el rol del token en cada ruta, y los servicios verifican que el usuario autenticado sea el propietario del recurso.
-- **Fuerza bruta:** los logins se limitan a 5 fallos cada 15 minutos y el tiempo de respuesta se iguala entre cuenta existente e inexistente. El límite vive en memoria de cada instancia (ver [decisiones técnicas](docs/decisiones-tecnicas.md)).
-- **Recuperación de contraseña:** token aleatorio de un solo uso, guardado como hash y válido 30 minutos.
-- **Datos:** el saldo y los puntos iniciales los asigna el servidor; las vistas públicas reciben un DTO reducido sin datos de contacto ni dirección; la entrada se valida con DTO.
-- **Cabeceras y CORS:** `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` y CSP restrictiva y `Cache-Control: no-store` en las respuestas de la API; CORS limitado a los orígenes configurados.
+- **Fuerza bruta:** 5 fallos por cuenta e IP y 50 por cuenta desde cualquier IP cada 15 minutos, más 30 accesos por IP para frenar a quien prueba una contraseña en muchas cuentas. La IP sale de una cabecera que fija el proxy, no de `X-Forwarded-For`. El tiempo de respuesta se iguala entre cuenta existente e inexistente. Los contadores viven en memoria de cada instancia (ver [decisiones técnicas](docs/decisiones-tecnicas.md)).
+- **Recuperación de contraseña:** token aleatorio de un solo uso, guardado como hash y válido 30 minutos. Cambiar el correo pide la contraseña actual, anula los enlaces pendientes y avisa al correo anterior.
+- **Datos:** el saldo y los puntos iniciales los asigna el servidor; las vistas públicas reciben un DTO reducido sin datos de contacto ni dirección, y sin el nombre de quien puja de forma anónima; la entrada se valida con DTO.
+- **Cabeceras y CORS:** CSP aplicada en la web y en la API, HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` y `Cache-Control: no-store` en las respuestas de la API; CORS limitado a los orígenes configurados. Las rutas con codificación o parámetros (`%6f`, `;x=1`) se rechazan para que no esquiven permisos ni límites.
 - **Concurrencia:** pujas, cierres de subastas y sorteos usan bloqueo de fila para evitar gastar saldo o repartir puntos dos veces.
 - **Análisis continuo:** CodeQL, SonarCloud, GitGuardian, revisión de dependencias en cada PR y Dependabot.
 
