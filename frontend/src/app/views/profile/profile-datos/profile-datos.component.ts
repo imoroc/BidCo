@@ -69,7 +69,7 @@ export class ProfileDatosComponent implements OnInit {
   recargaMessage: string = '';
   errorRecarga: string = '';
 
-  constructor(private authService: AuthService, private userService: UserService, private sesion: SesionStore) {}
+  constructor(private readonly authService: AuthService, private readonly userService: UserService, private readonly sesion: SesionStore) {}
 
   ngOnInit() {
     this.authService.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(usuario => {

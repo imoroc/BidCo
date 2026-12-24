@@ -6,7 +6,7 @@ const CLAVES = ['min', 'max', 'cat', 'orden', 'vencidas'] as const;
 export const PRECIO_MINIMO = 0;
 export const PRECIO_MAXIMO = 10000;
 
-const ORDENES = ['asc', 'desc'];
+const ORDENES = new Set(['asc', 'desc']);
 
 /**
  * Lee el filtro de una consulta de URL. Lo que no es válido (números fuera de rango, categorías o
@@ -16,7 +16,7 @@ export function consultaAFiltro(consulta: string, categoriasValidas: string[], p
     const params = new URLSearchParams(consulta);
     const numero = (clave: string, defecto: number) => {
         const texto = params.get(clave);
-        const valor = texto === null || texto.trim() === '' ? NaN : Number(texto);
+        const valor = texto === null || texto.trim() === '' ? Number.NaN : Number(texto);
         return Number.isFinite(valor) ? Math.min(Math.max(valor, PRECIO_MINIMO), PRECIO_MAXIMO) : defecto;
     };
     let minPrice = numero('min', PRECIO_MINIMO);
@@ -29,7 +29,7 @@ export function consultaAFiltro(consulta: string, categoriasValidas: string[], p
         minPrice,
         maxPrice,
         categories: [...new Set(params.getAll('cat'))].filter(c => categoriasValidas.includes(c)),
-        dateOrder: ORDENES.includes(orden) ? orden : '',
+        dateOrder: ORDENES.has(orden) ? orden : '',
         mostrarVencidas: permiteVencidas && params.get('vencidas') === '1'
     };
 }

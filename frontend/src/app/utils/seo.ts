@@ -10,7 +10,11 @@ export const DESCRIPCION_POR_DEFECTO = 'BidCo: plataforma de subastas normales y
 export function rutaCanonica(url: string): string {
   const limpia = url.split('#')[0].split('?')[0];
   const ruta = limpia.startsWith('/') ? limpia : `/${limpia}`;
-  return ruta.length > 1 ? ruta.replace(/\/+$/, '') || '/' : ruta;
+  let fin = ruta.length;
+  while (fin > 1 && ruta[fin - 1] === '/') {
+    fin--;
+  }
+  return ruta.slice(0, fin);
 }
 
 /** URL absoluta canónica de una ruta del sitio. */

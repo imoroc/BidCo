@@ -43,7 +43,7 @@ export class ProductDetailsComponent implements OnInit {
     private readonly destroyRef = inject(DestroyRef);
     private readonly directo = inject(SubastaDirectoService);
 
-    constructor(private route: ActivatedRoute, private productoService: ProductoService, private seo: SeoService, private router: Router) {}
+    constructor(private readonly route: ActivatedRoute, private readonly productoService: ProductoService, private readonly seo: SeoService, private readonly router: Router) {}
 
     ngOnInit(): void {
         const productId = Number(this.route.snapshot.paramMap.get('id'));
@@ -96,7 +96,7 @@ export class ProductDetailsComponent implements OnInit {
     private publicarDatosSeo(product: SubastaResponseDto): void {
         const cierre = cierreMs(product.fechaFinal);
         const imagen = urlAbsoluta(this.imagenFicha(product.imagen));
-        const precio = product.subastaNormal === false || !(product.precioFinal > 0)
+        const precio = product.subastaNormal === false || (product.precioFinal ?? 0) <= 0
             ? product.precioInicial
             : product.precioFinal;
         this.seo.fijarProducto({

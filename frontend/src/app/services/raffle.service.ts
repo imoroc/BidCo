@@ -19,9 +19,9 @@ export type { Filtro } from './auction.service';
     providedIn: 'root'
 })
 export class SorteoService {
-    private apiUrl = `${environment.apiUrl}/sorteos`;
+    private readonly apiUrl = `${environment.apiUrl}/sorteos`;
 
-    constructor(private http: HttpClient) {}
+    constructor(private readonly http: HttpClient) {}
 
     getSorteosPorFiltro(filtro: HttpParams): Observable<SorteoResponseDto[]> {
         return this.http.get<SorteoResponseDto[]>(`${this.apiUrl}/filtro`, {params: filtro});

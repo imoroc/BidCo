@@ -36,9 +36,9 @@ export interface Filtro {
     providedIn: 'root'
 })
 export class SubastaService {
-    private subastasUrl = `${environment.apiUrl}/subastas`;
+    private readonly subastasUrl = `${environment.apiUrl}/subastas`;
 
-    constructor(private http: HttpClient) {}
+    constructor(private readonly http: HttpClient) {}
 
     obtenerSubasta(id: number): Observable<SubastaDetalleDTO> {
         return this.http.get<SubastaDetalleDTO>(`${this.subastasUrl}/${id}`);
@@ -61,20 +61,17 @@ export class SubastaService {
     }
 
     getSubastasFiltradasMisSubastas(filtro: HttpParams, id: number): Observable<SubastaResponseDTO[]> {
-        var params = new HttpParams();
-        params = filtro.append("id", id);
-        return this.http.get<SubastaResponseDTO[]>(`${this.subastasUrl}/filtro-mis-subastas`, {params: params});
+        const params = filtro.append("id", id);
+        return this.http.get<SubastaResponseDTO[]>(`${this.subastasUrl}/filtro-mis-subastas`, { params });
     }
 
     getSubastasFiltradasMisPujas(filtro: HttpParams, id: number): Observable<SubastaResponseDTO[]> {
-        var params = new HttpParams();
-        params = filtro.append("id", id);
-        return this.http.get<SubastaResponseDTO[]>(`${this.subastasUrl}/filtro-mis-pujas`, {params: params});
+        const params = filtro.append("id", id);
+        return this.http.get<SubastaResponseDTO[]>(`${this.subastasUrl}/filtro-mis-pujas`, { params });
     }
 
     getSubastasFiltradasPorNombre(filtro: HttpParams, searchTerm: string): Observable<SubastaResponseDTO[]> {
-        var params = new HttpParams();
-        params = filtro.append("searchTerm", searchTerm);
-        return this.http.get<SubastaResponseDTO[]>(`${this.subastasUrl}/filtro-nombre`, {params: params});
+        const params = filtro.append("searchTerm", searchTerm);
+        return this.http.get<SubastaResponseDTO[]>(`${this.subastasUrl}/filtro-nombre`, { params });
     }
 }

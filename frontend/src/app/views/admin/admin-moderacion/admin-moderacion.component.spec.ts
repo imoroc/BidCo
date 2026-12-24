@@ -41,7 +41,7 @@ describe('AdminModeracionComponent', () => {
     const fixture = crear();
     fixture.componentInstance.termino = '  ';
     fixture.componentInstance.buscar();
-    http().expectNone(() => true);
+    expect(http().match(() => true)).toHaveSize(0);
   });
 
   it('no retira sin motivo', () => {
@@ -50,7 +50,7 @@ describe('AdminModeracionComponent', () => {
     fixture.componentInstance.elegir(subasta);
     fixture.componentInstance.motivo = '  ';
     fixture.componentInstance.retirar();
-    http().expectNone(r => r.method === 'POST');
+    expect(http().match(r => r.method === 'POST')).toHaveSize(0);
   });
 
   it('retira con el motivo, quita la subasta del listado y lo confirma', () => {

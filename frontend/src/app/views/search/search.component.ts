@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 
@@ -36,7 +36,7 @@ import { SesionActivaService } from '../../services/sesion-activa.service';
   styleUrl: './search.component.css'
 })
 
-export class SearchComponent {
+export class SearchComponent implements OnInit {
     private readonly sesionActiva = inject(SesionActivaService);
     private readonly destroyRef = inject(DestroyRef);
     listado = new ListadoFiltrado<SubastaResponseDTO>(params => this.subastaService.getSubastasFiltradasPorNombre(params, this.searchTerm || ''), this.destroyRef, p => p.fechaFinal, TAMANO_PAGINA);
@@ -46,7 +46,7 @@ export class SearchComponent {
     private filtro?: Filtro;
     searchTerm: string|null = "";
 
-    constructor(private authService: AuthService, private subastaService: SubastaService, private activatedRoute: ActivatedRoute) {}
+    constructor(private readonly authService: AuthService, private readonly subastaService: SubastaService, private readonly activatedRoute: ActivatedRoute) {}
 
     ngOnInit() {
         this.sesionActiva.estado$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(({ conectado, esExperto }) => {

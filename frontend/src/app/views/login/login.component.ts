@@ -29,11 +29,11 @@ export class LoginComponent {
   readonly envio = new EnvioUnico();
 
   constructor(
-    private auth: AuthService,
-    private sesionActiva: SesionActivaService,
-    private userService: UserService,
-    private router: Router,
-    private route: ActivatedRoute
+    private readonly auth: AuthService,
+    private readonly sesionActiva: SesionActivaService,
+    private readonly userService: UserService,
+    private readonly router: Router,
+    private readonly route: ActivatedRoute
   ) {}
 
   login() {
@@ -60,6 +60,6 @@ export class LoginComponent {
   /** Ruta a la que volver tras iniciar sesión; solo rutas internas, nunca URLs externas. */
   private destinoTrasLogin(): string {
     const destino = this.route.snapshot.queryParamMap.get('returnUrl');
-    return destino && destino.startsWith('/') && !destino.startsWith('//') ? destino : '/auction';
+    return destino?.startsWith('/') && !destino.startsWith('//') ? destino : '/auction';
   }
 }

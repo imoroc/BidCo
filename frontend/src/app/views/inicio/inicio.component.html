@@ -25,14 +25,18 @@
         }
       </div>
     } @else {
-      <div class="estado" role="status">
-        @if (listado.cargando()) {
-          Cargando subastas…
-        } @else if (listado.errorCarga()) {
-          <p>No se han podido cargar las subastas.</p>
+      <div class="estado">
+        <output>
+          @if (listado.cargando()) {
+            Cargando subastas…
+          } @else if (listado.errorCarga()) {
+            No se han podido cargar las subastas.
+          } @else {
+            Ahora mismo no hay subastas abiertas.
+          }
+        </output>
+        @if (listado.errorCarga()) {
           <button type="button" class="btn-secondary" (click)="listado.reintentar()">Reintentar</button>
-        } @else {
-          Ahora mismo no hay subastas abiertas.
         }
       </div>
     }

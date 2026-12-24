@@ -42,9 +42,9 @@ export class RegisterComponent {
   readonly ayudaContrasena = AYUDA_CONTRASENA;
   readonly envio = new EnvioUnico();
 
-  constructor(private router: Router, private userService: UserService, private authService: AuthService,
-              private sesionActiva: SesionActivaService, private toastService: ToastService,
-              private host: ElementRef<HTMLElement>) {}
+  constructor(private readonly router: Router, private readonly userService: UserService, private readonly authService: AuthService,
+              private readonly sesionActiva: SesionActivaService, private readonly toastService: ToastService,
+              private readonly host: ElementRef<HTMLElement>) {}
 
   register(form: NgForm) {
     this.formError = '';

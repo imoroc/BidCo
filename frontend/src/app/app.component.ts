@@ -10,8 +10,7 @@ import { SesionCaducadaService } from './services/sesion-caducada.service';
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [RouterOutlet, ToastComponent, AvisoVerificacionComponent, AvisoSinConexionComponent, AvisoArranqueComponent],
-  templateUrl: './app.component.html',
-  styleUrl: './app.component.css'
+  templateUrl: './app.component.html',
 })
 export class AppComponent {
   title = 'Proyecto_SSW';

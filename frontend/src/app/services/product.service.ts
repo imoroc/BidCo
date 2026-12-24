@@ -86,13 +86,13 @@ export interface PujaSorteoResponseDTO {
 
 @Injectable({ providedIn: 'root' })
 export class ProductoService {
-    private subastaUrl = `${environment.apiUrl}/subastas`;
-    private pujaSubastaUrl = `${environment.apiUrl}/pujas`;
-    private sorteoUrl = `${environment.apiUrl}/sorteos`;
-    private pujaSorteoUrl = `${environment.apiUrl}/pujas-sorteo`;
-    private usuarioUrl = `${environment.apiUrl}/usuarios`;
+    private readonly subastaUrl = `${environment.apiUrl}/subastas`;
+    private readonly pujaSubastaUrl = `${environment.apiUrl}/pujas`;
+    private readonly sorteoUrl = `${environment.apiUrl}/sorteos`;
+    private readonly pujaSorteoUrl = `${environment.apiUrl}/pujas-sorteo`;
+    private readonly usuarioUrl = `${environment.apiUrl}/usuarios`;
 
-    constructor(private http: HttpClient) {}
+    constructor(private readonly http: HttpClient) {}
 
     getSubastaPorId(id: number): Observable<any> {
         return this.http.get(`${this.subastaUrl}/${id}`);

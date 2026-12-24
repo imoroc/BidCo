@@ -178,7 +178,7 @@ describe('ProductComponent con datos', () => {
 
     expect(productos.crearPuja).toHaveBeenCalled();
     expect(auth.refrescarPerfil).toHaveBeenCalledTimes(1);
-    expect(auth.currentUser$.observers.length).toBe(suscritos);
+    expect(auth.currentUser$.observers).toHaveSize(suscritos);
     expect(c.mensaje?.tipo).toBe('exito');
   });
 

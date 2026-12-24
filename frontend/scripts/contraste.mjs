@@ -19,7 +19,7 @@ function bloque(css, inicio) {
 
 function variables(texto) {
   const mapa = {};
-  for (const m of texto.matchAll(/--([\w-]+):\s*([^;]+);/g)) mapa[m[1]] = m[2].trim();
+  for (const m of texto.matchAll(/--([\w-]+):([^;]+);/g)) mapa[m[1]] = m[2].trim();
   return mapa;
 }
 
@@ -34,7 +34,7 @@ export function cargarTemas() {
 function aRgb(valor) {
   const hex = /^#([0-9a-f]{6})$/i.exec(valor);
   if (!hex) return null;
-  const n = parseInt(hex[1], 16);
+  const n = Number.parseInt(hex[1], 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 

@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink, ActivatedRoute } from '@angular/router';
 
@@ -35,7 +35,7 @@ import { SesionActivaService } from '../../services/sesion-activa.service';
   styleUrl: './auction.component.css'
 })
 
-export class AuctionComponent {
+export class AuctionComponent implements OnInit {
     private readonly sesionActiva = inject(SesionActivaService);
     private readonly destroyRef = inject(DestroyRef);
     listado = new ListadoFiltrado<SubastaResponseDTO>(params => this.subastaService.getSubastasFiltradasNormal(params), this.destroyRef, s => s.fechaFinal, TAMANO_PAGINA);
@@ -43,7 +43,7 @@ export class AuctionComponent {
     isExpert = false;
     saldoUser = 0;
 
-    constructor(private authService: AuthService, private subastaService: SubastaService, private activatedRoute: ActivatedRoute) {}
+    constructor(private readonly authService: AuthService, private readonly subastaService: SubastaService, private readonly activatedRoute: ActivatedRoute) {}
 
     ngOnInit() {
         //Comprobamos si un usuario tiene la sesion iniciada

@@ -49,7 +49,7 @@ describe('SesionActivaService', () => {
     usuario.next(true);
     const antes = emitidos.length;
     experto.next(false);
-    expect(emitidos.length).toBe(antes);
+    expect(emitidos).toHaveSize(antes);
   });
 
   it('al cerrar la sesión vuelve a no estar conectado', () => {

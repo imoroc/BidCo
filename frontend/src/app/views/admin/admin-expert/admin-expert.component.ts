@@ -32,7 +32,7 @@ export class AdminExpertComponent {
   message: string = '';
   error = '';
 
-  constructor(private adminSvc: AdminService) {}
+  constructor(private readonly adminSvc: AdminService) {}
 
   submit(form:any): void {
     this.formularioInvalido = false;

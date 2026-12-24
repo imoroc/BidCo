@@ -1,7 +1,10 @@
 {
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist/frontend/browser",
   "rewrites": [
     {
-      "source": "/((?!\\.well-known/|.*\\.[^/]+$).*)",
+      "source": "/((?!\\.|.*\\.[^/]+$).*)",
       "destination": "/index.html"
     }
   ],

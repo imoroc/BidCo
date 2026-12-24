@@ -46,7 +46,7 @@ export class CreateAuctionComponent {
     fechaMinima = hoyISO();
     fechaMaxima = enDiasISO(PLAZO_SUBASTA.maximoDias);
 
-    constructor(private crearSubastaService: CreateSubastaService, private router: Router, private authService: AuthService) {}
+    constructor(private readonly crearSubastaService: CreateSubastaService, private readonly router: Router, private readonly authService: AuthService) {}
 
     onSubmit() {
         if (this.envio.enCurso()) {

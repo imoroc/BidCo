@@ -84,7 +84,7 @@ export class ResetPasswordComponent {
   readonly hecho = signal(false);
   readonly error = signal('');
 
-  constructor(private recuperacion: RecuperacionService) {}
+  constructor(private readonly recuperacion: RecuperacionService) {}
 
   valido(): boolean {
     return errorContrasena(this.contrasena) === null && this.contrasena === this.repetir;

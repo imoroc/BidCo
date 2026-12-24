@@ -69,11 +69,11 @@ export class ProductComponent implements OnInit, OnDestroy {
     comentarioEditado = { comment: '', estimated_price: 0 };
 
     constructor(
-        private route: ActivatedRoute,
-        private authService: AuthService,
-        private expertAuthService: AuthExpertService,
-        private productoService: ProductoService,
-        private commentService: CommentService
+        private readonly route: ActivatedRoute,
+        private readonly authService: AuthService,
+        private readonly expertAuthService: AuthExpertService,
+        private readonly productoService: ProductoService,
+        private readonly commentService: CommentService
     ) {}
 
     ngOnInit() {

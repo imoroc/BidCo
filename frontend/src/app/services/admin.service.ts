@@ -29,7 +29,7 @@ export interface ExpertDTO {
 
 @Injectable({ providedIn: 'root' })
 export class AdminService {
-  private api = `${environment.apiUrl}/admin`;
+  private readonly api = `${environment.apiUrl}/admin`;
 
   // Cabecera exigida por el backend en las peticiones de administración (protección CSRF).
   private readonly adminHeaders = new HttpHeaders({ 'X-Requested-With': 'BidCo' });
@@ -38,7 +38,7 @@ export class AdminService {
   private readonly _sesionAbierta = signal(false);
   readonly sesionAbierta = this._sesionAbierta.asReadonly();
 
-  constructor(private http: HttpClient) {}
+  constructor(private readonly http: HttpClient) {}
 
   loginAdmin(dto: AdminLoginDTO): Observable<void> {
     return this.http.post<void>(

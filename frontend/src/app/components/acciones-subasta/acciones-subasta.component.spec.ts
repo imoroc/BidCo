@@ -88,6 +88,6 @@ describe('AccionesSubastaComponent', () => {
     const fixture = crear(subasta(FUTURO));
     fixture.componentInstance.nombre = ' ';
     fixture.componentInstance.guardar();
-    http().expectNone(r => r.method === 'PUT');
+    expect(http().match(r => r.method === 'PUT')).toHaveSize(0);
   });
 });

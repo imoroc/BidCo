@@ -37,7 +37,7 @@ export class AdminSorteoComponent {
   // El último día cuenta entero: cierra en su medianoche, y eso también tiene que caber en el plazo.
   readonly ultimoDia = enDiasISO(PLAZO_SORTEO.maximoDias - 1);
 
-  constructor(private admin: AdminService) {}
+  constructor(private readonly admin: AdminService) {}
 
   onFile(evt: Event) {
     this.selectedFile = (evt.target as HTMLInputElement).files?.[0] ?? null;
