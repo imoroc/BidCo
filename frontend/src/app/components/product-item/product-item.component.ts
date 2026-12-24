@@ -2,7 +2,7 @@ import { CurrencyPipe, NgOptimizedImage } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { environment } from '../../../environments/environment'; // Añade la importación
 import { TickerService } from '../../services/ticker.service';
-import { ahoraMs, cierreMs } from '../../utils/fechas';
+import { ahoraMs, cierreMs, textoCuentaAtras } from '../../utils/fechas';
 
 @Component({
   selector: 'app-product-item',
@@ -33,10 +33,7 @@ export class ProductItemComponent implements OnInit {
         if (distance < 0) {
             return 'Finalizada';
         }
-        const days = Math.floor(distance / (1000 * 60 * 60 * 24));
-        const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-        const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
-        return `${days}d ${hours}h ${minutes}m`;
+        return textoCuentaAtras(distance);
     });
 
     ngOnInit() {
