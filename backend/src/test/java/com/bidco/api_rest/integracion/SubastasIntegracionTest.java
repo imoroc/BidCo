@@ -181,4 +181,18 @@ class SubastasIntegracionTest {
         assertSaldo("500.00", ana);
         assertSaldo("500.00", luis);
     }
+
+    @Test
+    void quienVendeCobraElImporteGanadorUnaSolaVez() {
+        Long vendedor = usuario("10");
+        Long id = subasta(vendedor, true);
+        Long ana = usuario("500");
+        pujar(id, ana, "300");
+
+        cerrar(id);
+        subastas.asignarGanadorYActualizarPrecioFinal(id);
+
+        assertSaldo("310.00", vendedor);
+        assertSaldo("200.00", ana);
+    }
 }

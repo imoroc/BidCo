@@ -201,6 +201,15 @@ public class SubastaServiceImpl implements SubastaService {
         creador.setPuntos(Math.max(0, creador.getPuntos() - PUNTOS_POR_CREAR));
     }
 
+    /** El saldo que retenía la puja ganadora pasa a quien creó la subasta. */
+    private static void cobrar(Subasta subasta, Puja ganadora, Map<Long, Usuario> bloqueados) {
+        if (subasta.getCreador() != null) {
+            Usuario vendedor = bloqueados.get(subasta.getCreador().getUsuarioID());
+            vendedor.setSaldo(vendedor.getSaldo().add(ganadora.getImporteRetenido()));
+        }
+        ganadora.setImporteRetenido(BigDecimal.ZERO);
+    }
+
     private static Set<Long> idsDePujadores(List<Puja> pujas) {
         Set<Long> ids = new HashSet<>();
         pujas.forEach(p -> ids.add(p.getPujador().getUsuarioID()));
@@ -260,13 +269,16 @@ public class SubastaServiceImpl implements SubastaService {
         Long ganadorId = puja.getPujador().getUsuarioID();
         Set<Long> implicados = idsDePujadores(retenidas);
         implicados.add(ganadorId);
+        if (subasta.getCreador() != null) {
+            implicados.add(subasta.getCreador().getUsuarioID());
+        }
         Map<Long, Usuario> bloqueados = SaldoRetenido.bloquear(usuarioRepository, implicados);
 
         // A ciegas también retienen saldo las pujas que no han ganado: se devuelve ahora.
         retenidas.stream()
                 .filter(p -> p != puja)
                 .forEach(p -> SaldoRetenido.devolver(p, bloqueados));
-        puja.setImporteRetenido(BigDecimal.ZERO);
+        cobrar(subasta, puja, bloqueados);
 
         Usuario ganador = bloqueados.get(ganadorId);
         ganador.setPuntos(ganador.getPuntos() + (subasta.isSubastaNormal() ? 100 : 200));
