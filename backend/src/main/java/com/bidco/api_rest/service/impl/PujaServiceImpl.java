@@ -15,6 +15,7 @@ import com.bidco.api_rest.service.contract.PujaService;
 import com.bidco.api_rest.service.contract.SubastaEventosService;
 import com.bidco.api_rest.exception.CorreoNoVerificadoException;
 import com.bidco.api_rest.exception.ForbiddenException;
+import com.bidco.api_rest.util.NombresDeUsuario;
 import jakarta.persistence.EntityNotFoundException;
 
 import java.math.BigDecimal;
@@ -240,20 +241,7 @@ public class PujaServiceImpl implements PujaService {
         comprobarPujasVisibles(subasta);
 
         return pujaRepository.findHistorialBySubastaId(subastaId).stream()
-                .map(p -> new PujaHistorialDTO(enmascarar(p.getPujador()), p.getImporte(), p.getFecha()))
+                .map(p -> new PujaHistorialDTO(NombresDeUsuario.enmascarar(p.getPujador()), p.getImporte(), p.getFecha()))
                 .toList();
     }
-
-    /** Quien pidió pujar de forma anónima no aparece; el resto, solo con la inicial: «j***». */
-    private static String enmascarar(Usuario pujador) {
-        if (pujador == null || Boolean.TRUE.equals(pujador.getPrivacidadAnonimoPujas())) {
-            return "Anónimo";
-        }
-        String nombre = pujador.getNombreUsuario();
-        if (nombre == null || nombre.isBlank()) {
-            return "Anónimo";
-        }
-        return nombre.substring(0, nombre.offsetByCodePoints(0, 1)) + "***";
-    }
-
 }

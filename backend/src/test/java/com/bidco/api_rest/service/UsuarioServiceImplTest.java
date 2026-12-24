@@ -1,10 +1,13 @@
 package com.bidco.api_rest.service;
 
 import com.bidco.api_rest.config.JwtUtil;
+import com.bidco.api_rest.config.RelojManual;
+import com.bidco.api_rest.config.RequestRateLimiter;
 import com.bidco.api_rest.dto.usuario.PerfilPublicoDTO;
 import com.bidco.api_rest.dto.usuario.ExportacionDatosDTO;
 import com.bidco.api_rest.dto.usuario.UsuarioCreateDTO;
 import com.bidco.api_rest.exception.ContrasenaActualIncorrectaException;
+import com.bidco.api_rest.exception.TooManyRequestsException;
 import com.bidco.api_rest.mapper.UsuarioMapper;
 import com.bidco.api_rest.model.Puja;
 import com.bidco.api_rest.model.PujaSorteo;
@@ -70,7 +73,8 @@ class UsuarioServiceImplTest {
                 jwtUtil,
                 tokenRecuperacionRepository,
                 Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC),
-                verificacionCorreoService);
+                verificacionCorreoService,
+                new RequestRateLimiter(new RelojManual()));
     }
 
     private UsuarioCreateDTO nuevoUsuario() {
@@ -83,7 +87,7 @@ class UsuarioServiceImplTest {
 
     @Test
     void registrarConNombreDeUsuarioExistenteDevuelveConflicto() {
-        when(usuarioRepository.findByNombreUsuario("ana")).thenReturn(Optional.of(new Usuario()));
+        when(usuarioRepository.nombreOcupado("ana", 0)).thenReturn(true);
 
         assertThrows(IllegalStateException.class, () -> service.registrarUsuario(nuevoUsuario()));
         verify(usuarioRepository, never()).save(any());
@@ -91,8 +95,7 @@ class UsuarioServiceImplTest {
 
     @Test
     void registrarConCorreoExistenteDevuelveConflicto() {
-        when(usuarioRepository.findByNombreUsuario("ana")).thenReturn(Optional.empty());
-        when(usuarioRepository.findByCorreoElectronico("ana@example.com")).thenReturn(Optional.of(new Usuario()));
+        when(usuarioRepository.correoOcupado("ana@example.com", 0)).thenReturn(true);
 
         assertThrows(IllegalStateException.class, () -> service.registrarUsuario(nuevoUsuario()));
         verify(usuarioRepository, never()).save(any());
@@ -189,8 +192,8 @@ class UsuarioServiceImplTest {
 
         service.eliminarCuenta(7L, clave);
 
-        assertEquals("usuario-eliminado-7", usuario.getNombreUsuario());
-        assertEquals("eliminado-7@anonimo.invalid", usuario.getCorreoElectronico());
+        assertTrue(usuario.getNombreUsuario().matches("usuario-eliminado-7-[0-9a-f-]{36}"));
+        assertTrue(usuario.getCorreoElectronico().matches("eliminado-7-[0-9a-f-]{36}@anonimo\\.invalid"));
         assertNotEquals(hashAnterior, usuario.getContrasena());
         assertFalse(new BCryptPasswordEncoder().matches(clave, usuario.getContrasena()));
         assertEquals(0, BigDecimal.ZERO.compareTo(usuario.getSaldo()));
@@ -318,6 +321,49 @@ class UsuarioServiceImplTest {
 
         assertTrue(usuario.isCorreoVerificado());
         verify(verificacionCorreoService, never()).enviar(any());
+    }
+
+    @Test
+    void unNombreNuevoNoPuedeParecerUnCorreoPeroUnoAntiguoSeConserva() {
+        Usuario usuario = usuarioConClave("k".repeat(12));
+        when(usuarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(usuario));
+        UsuarioUpdateDTO datos = actualizacionConCorreo("ana@example.com");
+        datos.setNombreUsuario("otra@example.com");
+
+        assertThrows(IllegalArgumentException.class, () -> service.actualizarUsuario(7L, datos));
+
+        usuario.setNombreUsuario("Ana María");
+        datos.setNombreUsuario("Ana María");
+        service.actualizarUsuario(7L, datos);
+        verify(usuarioRepository).save(usuario);
+    }
+
+    @Test
+    void elCambioDeCorreoTieneUnMaximoDiario() {
+        String clave = "k".repeat(12);
+        when(usuarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(usuarioConClave(clave)));
+        for (int i = 0; i < 3; i++) {
+            UsuarioUpdateDTO datos = actualizacionConCorreo("ana" + i + "@example.com");
+            datos.setContrasenaActual(clave);
+            service.actualizarUsuario(7L, datos);
+        }
+        UsuarioUpdateDTO otra = actualizacionConCorreo("ana9@example.com");
+        otra.setContrasenaActual(clave);
+
+        assertThrows(TooManyRequestsException.class, () -> service.actualizarUsuario(7L, otra));
+    }
+
+    @Test
+    void entrarConUnCorreoIgnoraALasCuentasQueSeLlamanAsi() {
+        String clave = "k".repeat(12);
+        when(usuarioRepository.findByCorreoElectronico("ana@example.com")).thenReturn(Optional.of(usuarioConClave(clave)));
+        when(jwtUtil.generateToken("7", "USER", 0)).thenReturn("token-de-ana");
+        com.bidco.api_rest.dto.usuario.LoginDTO login = new com.bidco.api_rest.dto.usuario.LoginDTO();
+        login.setIdentificador("ana@example.com");
+        login.setContrasena(clave);
+
+        assertEquals("token-de-ana", service.login(login));
+        verify(usuarioRepository, never()).findByNombreUsuario(any());
     }
 
     @Test

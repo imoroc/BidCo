@@ -18,5 +18,12 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long>, Bloqueo
     @Query(value = "SELECT * FROM usuario U WHERE U.nombre_usuario = ?1", nativeQuery = true)
     Optional<Usuario> findByNombreUsuario(String nombreUsuario);
 
+    /** Si otra cuenta usa ya ese nombre, sin distinguir mayúsculas; {@code propia} es la cuenta que lo pide, o 0. */
+    @Query("SELECT COUNT(u) > 0 FROM Usuario u WHERE LOWER(u.nombreUsuario) = LOWER(:nombre) AND u.usuarioID <> :propia")
+    boolean nombreOcupado(@Param("nombre") String nombre, @Param("propia") long propia);
+
+    @Query("SELECT COUNT(u) > 0 FROM Usuario u WHERE LOWER(u.correoElectronico) = LOWER(:correo) AND u.usuarioID <> :propia")
+    boolean correoOcupado(@Param("correo") String correo, @Param("propia") long propia);
+
     Optional<Usuario> findByCorreoElectronico(String correoElectronico);
 }

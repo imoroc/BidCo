@@ -1,6 +1,9 @@
 package com.bidco.api_rest.service.impl;
 
 import com.bidco.api_rest.config.JwtUtil;
+import com.bidco.api_rest.config.RequestRateLimiter;
+import com.bidco.api_rest.exception.TooManyRequestsException;
+import com.bidco.api_rest.util.NombresDeUsuario;
 import com.bidco.api_rest.exception.ContrasenaActualIncorrectaException;
 import com.bidco.api_rest.dto.usuario.ExportacionDatosDTO;
 import com.bidco.api_rest.dto.usuario.LoginDTO;
@@ -28,17 +31,18 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class UsuarioServiceImpl implements UsuarioService {
 
+    private static final long CUENTA_NUEVA = 0;
+    private static final int MAX_CAMBIOS_DE_CORREO = 3;
     private static final BigDecimal MAX_RECARGA = new BigDecimal("10000");
 
     private final UsuarioRepository usuarioRepository;
-    private static final String NOMBRE_ANONIMO = "Anónimo";
-
     private final PujaRepository pujaRepository;
     private final SubastaRepository subastaRepository;
     private final PujaSorteoRepository pujaSorteoRepository;
@@ -48,6 +52,7 @@ public class UsuarioServiceImpl implements UsuarioService {
     private final TokenRecuperacionRepository tokenRecuperacionRepository;
     private final Clock clock;
     private final VerificacionCorreoService verificacionCorreoService;
+    private final RequestRateLimiter limitador;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
     /** Hash de un valor aleatorio, para gastar el mismo tiempo cuando la cuenta no existe. */
     private final String hashDeRelleno = passwordEncoder.encode(UUID.randomUUID().toString());
@@ -62,7 +67,8 @@ public class UsuarioServiceImpl implements UsuarioService {
             JwtUtil jwtUtil,
             TokenRecuperacionRepository tokenRecuperacionRepository,
             Clock clock,
-            VerificacionCorreoService verificacionCorreoService) {
+            VerificacionCorreoService verificacionCorreoService,
+            RequestRateLimiter limitador) {
         this.usuarioRepository = usuarioRepository;
         this.usuarioMapper = usuarioMapper;
         this.pujaRepository = pujaRepository;
@@ -73,6 +79,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         this.tokenRecuperacionRepository = tokenRecuperacionRepository;
         this.clock = clock;
         this.verificacionCorreoService = verificacionCorreoService;
+        this.limitador = limitador;
     }
 
     @Override
@@ -80,12 +87,8 @@ public class UsuarioServiceImpl implements UsuarioService {
         if (dto == null) {
             throw new IllegalArgumentException("El usuario no puede ser nulo");
         }
-        if (usuarioRepository.findByNombreUsuario(dto.getNombreUsuario()).isPresent()) {
-            throw new IllegalStateException("El nombre de usuario ya está en uso");
-        }
-        if (usuarioRepository.findByCorreoElectronico(dto.getCorreoElectronico()).isPresent()) {
-            throw new IllegalStateException("El correo electrónico ya está registrado");
-        }
+        comprobarNombreLibre(dto.getNombreUsuario(), CUENTA_NUEVA);
+        comprobarCorreoLibre(dto.getCorreoElectronico(), CUENTA_NUEVA);
 
         Usuario usuario = usuarioMapper.usuarioCreateDTOToUsuario(dto);
         usuario.setContrasena(passwordEncoder.encode(dto.getContraseña()));
@@ -108,12 +111,12 @@ public class UsuarioServiceImpl implements UsuarioService {
         Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
 
-        usuarioRepository.findByNombreUsuario(dto.getNombreUsuario())
-                .filter(otro -> !otro.getUsuarioID().equals(id))
-                .ifPresent(otro -> { throw new IllegalStateException("El nombre de usuario ya está en uso"); });
-        usuarioRepository.findByCorreoElectronico(dto.getCorreoElectronico())
-                .filter(otro -> !otro.getUsuarioID().equals(id))
-                .ifPresent(otro -> { throw new IllegalStateException("El correo electrónico ya está registrado"); });
+        if (!dto.getNombreUsuario().equals(usuario.getNombreUsuario())) {
+            if (!dto.getNombreUsuario().matches(NombresDeUsuario.FORMATO)) {
+                throw new IllegalArgumentException(NombresDeUsuario.AYUDA);
+            }
+            comprobarNombreLibre(dto.getNombreUsuario(), id);
+        }
 
         // Cambiar de correo obliga a confirmar el nuevo, igual que al registrarse.
         boolean cambiaElCorreo = !dto.getCorreoElectronico().equalsIgnoreCase(usuario.getCorreoElectronico());
@@ -124,6 +127,10 @@ public class UsuarioServiceImpl implements UsuarioService {
             if (dto.getContrasenaActual() == null
                     || !passwordEncoder.matches(dto.getContrasenaActual(), usuario.getContrasena())) {
                 throw new ContrasenaActualIncorrectaException("Para cambiar el correo, escribe tu contraseña actual");
+            }
+            comprobarCorreoLibre(dto.getCorreoElectronico(), id);
+            if (limitador.tryAcquire("cambio-correo:" + id, MAX_CAMBIOS_DE_CORREO, Duration.ofDays(1)) > 0) {
+                throw new TooManyRequestsException("Has cambiado de correo demasiadas veces. Inténtalo mañana.");
             }
             // Los enlaces de recuperación enviados al correo anterior dejan de servir.
             tokenRecuperacionRepository.eliminarPorUsuario(id);
@@ -146,6 +153,18 @@ public class UsuarioServiceImpl implements UsuarioService {
             verificacionCorreoService.avisarDelCambio(correoAnterior);
         }
         return usuarioMapper.usuarioToUsuarioResponseDTO(guardado);
+    }
+
+    private void comprobarNombreLibre(String nombre, long propia) {
+        if (usuarioRepository.nombreOcupado(nombre, propia)) {
+            throw new IllegalStateException("El nombre de usuario ya está en uso");
+        }
+    }
+
+    private void comprobarCorreoLibre(String correo, long propia) {
+        if (usuarioRepository.correoOcupado(correo, propia)) {
+            throw new IllegalStateException("El correo electrónico ya está registrado");
+        }
     }
 
     @Override
@@ -180,15 +199,16 @@ public class UsuarioServiceImpl implements UsuarioService {
         // El nombre de quien pidió ser anónimo no sale del servidor: ocultarlo solo en la web lo dejaba a la vista
         // de cualquiera que mirase la respuesta.
         boolean anonimo = Boolean.TRUE.equals(usuario.getPrivacidadAnonimoPujas());
-        return new PerfilPublicoDTO(anonimo ? NOMBRE_ANONIMO : usuario.getNombreUsuario(), anonimo);
+        return new PerfilPublicoDTO(anonimo ? NombresDeUsuario.ANONIMO : usuario.getNombreUsuario(), anonimo);
     }
 
     @Override
     public String login(LoginDTO loginDTO) {
-        Optional<Usuario> usuarioOpt = usuarioRepository.findByNombreUsuario(loginDTO.getIdentificador());
-        if (usuarioOpt.isEmpty()) {
-            usuarioOpt = usuarioRepository.findByCorreoElectronico(loginDTO.getIdentificador());
-        }
+        String identificador = loginDTO.getIdentificador();
+        // Con arroba es siempre un correo: si alguien se llamara como el correo de otra persona, no le quitaría el acceso.
+        Optional<Usuario> usuarioOpt = identificador.contains("@")
+                ? usuarioRepository.findByCorreoElectronico(identificador)
+                : usuarioRepository.findByNombreUsuario(identificador);
         // Se compara siempre, aunque la cuenta no exista: si no, la respuesta más rápida lo revelaría.
         String hash = usuarioOpt.map(Usuario::getContrasena).orElse(hashDeRelleno);
         boolean coincide = passwordEncoder.matches(loginDTO.getContrasena(), hash);
@@ -296,10 +316,12 @@ public class UsuarioServiceImpl implements UsuarioService {
                     "No puedes eliminar la cuenta mientras tengas subastas o sorteos sin cerrar");
         }
 
-        // El nombre y el correo son únicos y obligatorios: se sustituyen por valores derivados del id.
+        // El nombre y el correo son únicos y obligatorios. Los sustitutos llevan una parte aleatoria: si se pudieran
+        // adivinar, bastaría con registrarlos antes para que esta persona no pudiera borrar su cuenta.
+        String sufijo = id + "-" + UUID.randomUUID();
         // La contraseña pasa a un hash de un valor aleatorio que nadie conoce, así que no se puede entrar.
-        usuario.setNombreUsuario("usuario-eliminado-" + id);
-        usuario.setCorreoElectronico("eliminado-" + id + "@anonimo.invalid");
+        usuario.setNombreUsuario("usuario-eliminado-" + sufijo);
+        usuario.setCorreoElectronico("eliminado-" + sufijo + "@anonimo.invalid");
         usuario.setContrasena(passwordEncoder.encode(UUID.randomUUID().toString()));
         usuario.setSaldo(BigDecimal.ZERO);
         usuario.setPuntos(0);

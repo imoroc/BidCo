@@ -1,5 +1,6 @@
 package com.bidco.api_rest.dto.trabajador;
 
+import com.bidco.api_rest.util.MaximoBytes;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import jakarta.validation.constraints.Email;
@@ -18,6 +19,7 @@ public class TrabajadorCreateDTO {
 
     @NotNull(message = "La contraseña no puede ser nula")
     @Size(min = 10, max = 100, message = "La contraseña debe tener entre 10 y 100 caracteres")
+    @MaximoBytes(MaximoBytes.CONTRASENA)
      @JsonProperty("contrasena")
     private String contraseña;
 

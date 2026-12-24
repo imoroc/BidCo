@@ -5,6 +5,7 @@ import com.bidco.api_rest.dto.subasta.SubastaCreateDTO;
 import com.bidco.api_rest.dto.usuario.CambiarContrasenaDTO;
 import com.bidco.api_rest.dto.usuario.PrivacidadDTO;
 import com.bidco.api_rest.dto.usuario.RecargaSaldoDTO;
+import com.bidco.api_rest.dto.usuario.UsuarioCreateDTO;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
@@ -48,6 +49,24 @@ class ValidacionDTOTest {
 
         dto.setNewPassword(texto(20));
         assertEquals(0, errores(dto));
+
+        // BCrypt cuenta bytes: 40 eñes son 80.
+        dto.setNewPassword(texto(72));
+        assertEquals(0, errores(dto));
+        dto.setNewPassword(texto(73));
+        assertEquals(1, errores(dto));
+        dto.setNewPassword("ñ".repeat(40));
+        assertEquals(1, errores(dto));
+    }
+
+    @Test
+    void elNombreDeUsuarioNoAdmiteEspaciosNiArrobas() {
+        for (String valido : new String[]{"ana", "Íñigo_7", "u-1.b"}) {
+            assertEquals(0, validador.validateValue(UsuarioCreateDTO.class, "nombreUsuario", valido).size(), valido);
+        }
+        for (String invalido : new String[]{"an", "ana maria", "ana@example.com", "<b>ana</b>", texto(51)}) {
+            assertEquals(1, validador.validateValue(UsuarioCreateDTO.class, "nombreUsuario", invalido).size(), invalido);
+        }
     }
 
     @Test
