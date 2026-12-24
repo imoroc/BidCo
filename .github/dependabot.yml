@@ -41,6 +41,9 @@ updates:
       # karma-jasmine 5.1.0 (la última versión) no funciona con jasmine-core 7: fallan las pruebas.
       - dependency-name: "jasmine-core"
         update-types: ["version-update:semver-major"]
+      # Los tipos deben ir con la versión de jasmine-core instalada.
+      - dependency-name: "@types/jasmine"
+        update-types: ["version-update:semver-major"]
     labels:
       - "dependencies"
       - "javascript"
