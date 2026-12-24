@@ -37,6 +37,8 @@ public class UsuarioServiceImpl implements UsuarioService {
     private static final BigDecimal MAX_RECARGA = new BigDecimal("10000");
 
     private final UsuarioRepository usuarioRepository;
+    private static final String NOMBRE_ANONIMO = "Anónimo";
+
     private final PujaRepository pujaRepository;
     private final SubastaRepository subastaRepository;
     private final PujaSorteoRepository pujaSorteoRepository;
@@ -164,7 +166,10 @@ public class UsuarioServiceImpl implements UsuarioService {
     }
 
     private PerfilPublicoDTO toPublicProfile(Usuario usuario) {
-        return new PerfilPublicoDTO(usuario.getNombreUsuario(), Boolean.TRUE.equals(usuario.getPrivacidadAnonimoPujas()));
+        // El nombre de quien pidió ser anónimo no sale del servidor: ocultarlo solo en la web lo dejaba a la vista
+        // de cualquiera que mirase la respuesta.
+        boolean anonimo = Boolean.TRUE.equals(usuario.getPrivacidadAnonimoPujas());
+        return new PerfilPublicoDTO(anonimo ? NOMBRE_ANONIMO : usuario.getNombreUsuario(), anonimo);
     }
 
     @Override

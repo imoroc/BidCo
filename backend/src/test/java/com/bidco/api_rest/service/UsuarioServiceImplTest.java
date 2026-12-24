@@ -1,6 +1,7 @@
 package com.bidco.api_rest.service;
 
 import com.bidco.api_rest.config.JwtUtil;
+import com.bidco.api_rest.dto.usuario.PerfilPublicoDTO;
 import com.bidco.api_rest.dto.usuario.ExportacionDatosDTO;
 import com.bidco.api_rest.dto.usuario.UsuarioCreateDTO;
 import com.bidco.api_rest.exception.ContrasenaActualIncorrectaException;
@@ -375,5 +376,17 @@ class UsuarioServiceImplTest {
                 () -> service.login(inexistente)).getMessage();
 
         assertEquals(erronea, sinCuenta);
+    }
+
+    @Test
+    void elPerfilPublicoDeUnAnonimoNoRevelaSuNombre() {
+        Usuario usuario = usuarioConClave("k".repeat(12));
+        usuario.setPrivacidadAnonimoPujas(true);
+        when(usuarioRepository.findById(7L)).thenReturn(Optional.of(usuario));
+
+        PerfilPublicoDTO perfil = service.obtenerPerfilPublico(7L);
+
+        assertEquals("Anónimo", perfil.nombreUsuario());
+        assertTrue(perfil.privacidadAnonimoPujas());
     }
 }
