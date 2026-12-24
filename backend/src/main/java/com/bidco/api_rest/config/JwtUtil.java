@@ -3,6 +3,7 @@ package com.bidco.api_rest.config;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.MalformedJwtException;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -16,6 +17,8 @@ public class JwtUtil {
 
     public static final String CLAIM_VERSION = "tv";
     private static final String ISSUER = "bidco-api";
+    private static final int MAX_LONGITUD = 2_000;
+    private static final int PUNTOS_DE_UN_JWS = 2;
     private final long expirationMillis;
     private final SecretKey signingKey;
 
@@ -57,8 +60,17 @@ public class JwtUtil {
                 .signWith(signingKey);
     }
 
+    /**
+     * Solo admite tokens firmados y sin comprimir, los únicos que emite esta API. Un token cifrado (cinco partes) o
+     * con cabecera {@code zip} podría expandirse hasta agotar la memoria (CVE-2026-142242, sin versión corregida de
+     * JJWT), así que se descarta antes de procesarlo.
+     */
     public Claims getClaims(String token) {
+        if (token.length() > MAX_LONGITUD || token.chars().filter(c -> c == '.').count() != PUNTOS_DE_UN_JWS) {
+            throw new MalformedJwtException("El token no tiene el formato esperado");
+        }
         return Jwts.parser()
+                .zip().clear().and()
                 .verifyWith(signingKey)
                 .requireIssuer(ISSUER)
                 .build()
