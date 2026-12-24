@@ -193,4 +193,10 @@ describe('ProductComponent con datos', () => {
     });
     expect(productos.getPerfilPublicoPorId).not.toHaveBeenCalled();
   });
+
+  it('a una visita la lleva a iniciar sesión con la ruta de vuelta', () => {
+    crear();
+    const enlace: HTMLAnchorElement = fixture.nativeElement.querySelector('.login-prompt a');
+    expect(enlace.getAttribute('href')).toContain('/login?returnUrl=');
+  });
 });

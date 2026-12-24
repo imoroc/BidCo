@@ -1,7 +1,7 @@
 import { CurrencyPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnDestroy, OnInit, inject, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 
 import { HeaderComponent } from '../../components/header/header.component';
@@ -28,6 +28,8 @@ import { EstadoSubasta } from '../../services/subasta-directo.service';
 export class ProductComponent implements OnInit, OnDestroy {
     private readonly sesionActiva = inject(SesionActivaService);
     private readonly destroyRef = inject(DestroyRef);
+    /** Para volver a esta ficha después de iniciar sesión. */
+    readonly rutaActual = inject(Router).url;
     product: any;
     productId = 0;
     tipo = '';

@@ -102,8 +102,8 @@
 
             @if (!isLoggedIn) {
               <div class="login-prompt">
-                <p>Para poder ver el estado en tiempo real y participar, necesitas una cuenta.</p>
-                <a routerLink="/login" class="btn-primary">Iniciar Sesión</a>
+                <p>Para participar necesitas una cuenta. Es gratis y todo el dinero es virtual.</p>
+                <a routerLink="/login" [queryParams]="{ returnUrl: rutaActual }" class="btn-primary">Iniciar Sesión</a>
               </div>
             }
           </div>

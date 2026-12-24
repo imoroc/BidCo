@@ -33,11 +33,12 @@ import { ProductoService, PujaHistorialDto } from '../../services/product.servic
     :host { display: block; }
 
     .historial {
-      margin-top: var(--espacio-5);
+      margin-bottom: var(--espacio-6);
     }
 
     .historial h2 {
       margin-bottom: var(--espacio-3);
+      font-size: 1.1rem;
       color: var(--color-texto-fuerte);
     }
 
