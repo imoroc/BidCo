@@ -37,7 +37,7 @@
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "22.3.4",
     "@axe-core/playwright": "4.14.1",
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.66.1",
     "@types/jasmine": "~6.0.0",
     "jasmine-core": "~6.2.0",
     "karma": "~6.4.0",
