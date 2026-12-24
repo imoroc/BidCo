@@ -10,6 +10,9 @@ public interface VerificacionCorreoService {
     /** Genera un enlace de un solo uso, invalida los anteriores y lo envía en segundo plano. */
     void enviar(Usuario usuario);
 
+    /** Avisa al correo que tenía la cuenta de que ha dejado de ser el suyo, por si el cambio no lo hizo su titular. */
+    void avisarDelCambio(String correoAnterior);
+
     /** Reenvía el enlace a una cuenta aún sin verificar; no hace nada si ya lo está. */
     void reenviar(Long usuarioId);
 

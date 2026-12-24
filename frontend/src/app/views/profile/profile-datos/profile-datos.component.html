@@ -18,6 +18,13 @@
       </div>
     </div>
 
+    @if (!isExpert && cambiaElCorreo) {
+      <div class="input-group">
+        <label for="contrasenaParaCorreo">Contraseña actual (para confirmar el cambio de correo)</label>
+        <input type="password" id="contrasenaParaCorreo" [(ngModel)]="contrasenaParaCorreo" name="contrasenaParaCorreo" autocomplete="current-password" required />
+      </div>
+    }
+
     @if (!isExpert) {
       <div class="form-grid">
         <div class="input-group">

@@ -69,9 +69,13 @@ public class UsuarioController {
     public ResponseEntity<UsuarioResponseDTO> actualizarUsuario(
             @PathVariable Long id,
             @Valid @RequestBody UsuarioUpdateDTO usuarioUpdateDTO,
-            @RequestAttribute("authenticatedUserId") Long authenticatedUserId) {
+            @RequestAttribute("authenticatedUserId") Long authenticatedUserId,
+            HttpServletRequest request) {
         requireOwner(id, authenticatedUserId);
-        return ResponseEntity.ok(usuarioService.actualizarUsuario(id, usuarioUpdateDTO));
+        // Cambiar de correo pide la contraseña actual, así que también se limitan los intentos.
+        return ResponseEntity.ok(loginRateLimiter.ejecutar("perfil", String.valueOf(id), request.getRemoteAddr(),
+                ContrasenaActualIncorrectaException.class,
+                () -> usuarioService.actualizarUsuario(id, usuarioUpdateDTO)));
     }
 
     @GetMapping("/{id}")

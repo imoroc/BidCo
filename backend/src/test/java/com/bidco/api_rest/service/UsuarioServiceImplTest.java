@@ -295,10 +295,16 @@ class UsuarioServiceImplTest {
         when(usuarioRepository.save(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
         when(verificacionCorreoService.disponible()).thenReturn(true);
 
-        service.actualizarUsuario(7L, actualizacionConCorreo("otra@example.com"));
+        UsuarioUpdateDTO datos = actualizacionConCorreo("otra@example.com");
+        datos.setContrasenaActual("k".repeat(12));
+        String anterior = usuario.getCorreoElectronico();
+
+        service.actualizarUsuario(7L, datos);
 
         assertFalse(usuario.isCorreoVerificado());
         verify(verificacionCorreoService).enviar(usuario);
+        verify(verificacionCorreoService).avisarDelCambio(anterior);
+        verify(tokenRecuperacionRepository).eliminarPorUsuario(7L);
     }
 
     @Test
@@ -388,5 +394,21 @@ class UsuarioServiceImplTest {
 
         assertEquals("Anónimo", perfil.nombreUsuario());
         assertTrue(perfil.privacidadAnonimoPujas());
+    }
+
+    @Test
+    void unTokenRobadoNoBastaParaCambiarElCorreo() {
+        Usuario usuario = usuarioConClave("k".repeat(12));
+        String anterior = usuario.getCorreoElectronico();
+        when(usuarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(usuario));
+        UsuarioUpdateDTO sinContrasena = actualizacionConCorreo("intruso@example.com");
+        UsuarioUpdateDTO conOtra = actualizacionConCorreo("intruso@example.com");
+        conOtra.setContrasenaActual("x".repeat(12));
+
+        assertThrows(ContrasenaActualIncorrectaException.class, () -> service.actualizarUsuario(7L, sinContrasena));
+        assertThrows(ContrasenaActualIncorrectaException.class, () -> service.actualizarUsuario(7L, conOtra));
+
+        assertEquals(anterior, usuario.getCorreoElectronico());
+        verify(usuarioRepository, never()).save(any());
     }
 }

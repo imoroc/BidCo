@@ -61,7 +61,15 @@ public class VerificacionCorreoServiceImpl implements VerificacionCorreoService 
                 usuario.getUsuarioID(),
                 RecuperacionContrasenaServiceImpl.hashDeToken(token),
                 clock.instant().plus(VALIDEZ)));
-        enviarEnSegundoPlano(usuario.getCorreoElectronico(), token);
+        enviarEnlace(usuario.getCorreoElectronico(), token);
+    }
+
+    @Override
+    public void avisarDelCambio(String correoAnterior) {
+        enviarEnSegundoPlano(correoAnterior, "Has cambiado el correo de tu cuenta de BidCo",
+                "<p>El correo de tu cuenta de BidCo ha cambiado y este ya no está asociado a ella.</p>"
+                        + "<p>Si no has sido tú, escríbenos cuanto antes desde <a href=\"" + urlFrontend
+                        + "/contacto\">la página de contacto</a>.</p>");
     }
 
     @Override
@@ -99,18 +107,22 @@ public class VerificacionCorreoServiceImpl implements VerificacionCorreoService 
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    /** Un fallo del proveedor se registra sin datos sensibles y no impide el registro ni el cambio de correo. */
-    private void enviarEnSegundoPlano(String destinatario, String token) {
+    private void enviarEnlace(String destinatario, String token) {
         String enlace = urlFrontend + "/verificar-correo?token=" + token;
         String html = "<p>Confirma tu correo electrónico para activar todas las funciones de tu cuenta de BidCo.</p>"
                 + "<p><a href=\"" + enlace + "\">Verificar mi correo</a></p>"
                 + "<p>El enlace caduca en " + VALIDEZ.toHours() + " horas y solo se puede usar una vez. "
                 + "Si no has creado tú esta cuenta, ignora este mensaje.</p>";
+        enviarEnSegundoPlano(destinatario, "Verifica tu correo de BidCo", html);
+    }
+
+    /** Un fallo del proveedor se registra sin datos sensibles y no impide el registro ni el cambio de correo. */
+    private void enviarEnSegundoPlano(String destinatario, String asunto, String html) {
         CompletableFuture.runAsync(() -> {
             try {
-                emailService.enviar(destinatario, "Verifica tu correo de BidCo", html);
+                emailService.enviar(destinatario, asunto, html);
             } catch (RuntimeException e) {
-                log.warn("No se pudo enviar el correo de verificación: {}", e.getMessage());
+                log.warn("No se pudo enviar el correo «{}»: {}", asunto, e.getMessage());
             }
         });
     }

@@ -118,6 +118,16 @@ public class UsuarioServiceImpl implements UsuarioService {
         // Cambiar de correo obliga a confirmar el nuevo, igual que al registrarse.
         boolean cambiaElCorreo = !dto.getCorreoElectronico().equalsIgnoreCase(usuario.getCorreoElectronico());
         boolean verificable = cambiaElCorreo && verificacionCorreoService.disponible();
+        String correoAnterior = usuario.getCorreoElectronico();
+        if (cambiaElCorreo) {
+            // Quien controla el correo puede restablecer la contraseña: un token robado no debe bastar para cambiarlo.
+            if (dto.getContrasenaActual() == null
+                    || !passwordEncoder.matches(dto.getContrasenaActual(), usuario.getContrasena())) {
+                throw new ContrasenaActualIncorrectaException("Para cambiar el correo, escribe tu contraseña actual");
+            }
+            // Los enlaces de recuperación enviados al correo anterior dejan de servir.
+            tokenRecuperacionRepository.eliminarPorUsuario(id);
+        }
         if (verificable) {
             usuario.setCorreoVerificado(false);
         }
@@ -133,6 +143,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         Usuario guardado = usuarioRepository.save(usuario);
         if (verificable) {
             verificacionCorreoService.enviar(guardado);
+            verificacionCorreoService.avisarDelCambio(correoAnterior);
         }
         return usuarioMapper.usuarioToUsuarioResponseDTO(guardado);
     }
