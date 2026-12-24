@@ -16,6 +16,10 @@ export default defineConfig({
     baseURL: `http://localhost:${PUERTO}`,
     locale: 'es-ES',
     timezoneId: 'Europe/Madrid',
+    // Las peticiones que pasan por el service worker se saltan page.route: llegarían a la API de producción.
+    serviceWorkers: 'block',
+    // Segunda barrera: el navegador no puede resolver ningún nombre que no sea el del servidor local.
+    launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] },
     trace: 'retain-on-failure'
   },
   projects: [
