@@ -71,8 +71,8 @@ export class AuthService {
     );
   }
 
-  setUserFromToken(token: string): void {
-    this.sesion.guardarTokenUsuario(token);
+  setUserFromToken(token: string, recordar = true): void {
+    this.sesion.guardarTokenUsuario(token, recordar);
     this.loggedIn.next(true);
     this.userService
       .getUserById(+(jwtDecode(token).sub ?? 0))
