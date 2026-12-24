@@ -7,11 +7,11 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 
 /** Reloj de pruebas que solo avanza cuando la prueba lo pide. */
-final class RelojManual extends Clock {
+public final class RelojManual extends Clock {
 
     private Instant ahora = Instant.parse("2026-11-10T10:00:00Z");
 
-    void avanzar(Duration duracion) {
+    public void avanzar(Duration duracion) {
         ahora = ahora.plus(duracion);
     }
 
