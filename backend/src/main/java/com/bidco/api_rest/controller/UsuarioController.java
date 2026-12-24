@@ -52,16 +52,9 @@ public class UsuarioController {
 
     @PostMapping("/login")
     public Map<String, String> login(@Valid @RequestBody LoginDTO loginDTO, HttpServletRequest request) {
-        String key = loginRateLimiter.key("user", loginDTO.getIdentificador(), request.getRemoteAddr());
-        loginRateLimiter.assertAllowed(key);
-        String token;
-        try {
-            token = usuarioService.login(loginDTO);
-        } catch (AuthenticationFailedException exception) {
-            loginRateLimiter.recordFailure(key);
-            throw exception;
-        }
-        loginRateLimiter.reset(key);
+        String token = loginRateLimiter.ejecutar("user", loginDTO.getIdentificador(), request.getRemoteAddr(),
+                AuthenticationFailedException.class, () -> usuarioService.login(loginDTO));
+
         Map<String, String> response = new HashMap<>();
         response.put("token", token);
         return response;
@@ -102,16 +95,9 @@ public class UsuarioController {
             HttpServletRequest request) {
         requireOwner(id, authenticatedUserId);
         // Limita los intentos con la contraseña actual por si alguien usa un token robado.
-        String key = loginRateLimiter.key("password", String.valueOf(id), request.getRemoteAddr());
-        loginRateLimiter.assertAllowed(key);
-        final String nuevoToken;
-        try {
-            nuevoToken = usuarioService.updatePassword(id, passwords.getCurrentPassword(), passwords.getNewPassword());
-        } catch (ContrasenaActualIncorrectaException exception) {
-            loginRateLimiter.recordFailure(key);
-            throw exception;
-        }
-        loginRateLimiter.reset(key);
+        String nuevoToken = loginRateLimiter.ejecutar("password", String.valueOf(id), request.getRemoteAddr(),
+                ContrasenaActualIncorrectaException.class,
+                () -> usuarioService.updatePassword(id, passwords.getCurrentPassword(), passwords.getNewPassword()));
         return ResponseEntity.ok(Map.of("token", nuevoToken));
     }
 
@@ -183,15 +169,11 @@ public class UsuarioController {
             HttpServletRequest request) {
         requireOwner(id, authenticatedUserId);
         // Mismo límite de intentos que el cambio de contraseña: protege frente a un token robado.
-        String key = loginRateLimiter.key("eliminar", String.valueOf(id), request.getRemoteAddr());
-        loginRateLimiter.assertAllowed(key);
-        try {
-            usuarioService.eliminarCuenta(id, body.getContrasena());
-        } catch (ContrasenaActualIncorrectaException exception) {
-            loginRateLimiter.recordFailure(key);
-            throw exception;
-        }
-        loginRateLimiter.reset(key);
+        loginRateLimiter.ejecutar("eliminar", String.valueOf(id), request.getRemoteAddr(),
+                ContrasenaActualIncorrectaException.class, () -> {
+                    usuarioService.eliminarCuenta(id, body.getContrasena());
+                    return null;
+                });
         return ResponseEntity.noContent().build();
     }
 

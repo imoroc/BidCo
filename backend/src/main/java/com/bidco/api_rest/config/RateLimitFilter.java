@@ -25,14 +25,20 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Duration MINUTO = Duration.ofMinutes(1);
     private static final Duration HORA = Duration.ofHours(1);
+    private static final Duration CUARTO_DE_HORA = Duration.ofMinutes(15);
 
     record Regla(String nombre, String metodo, Pattern ruta, int maximo, Duration ventana) {
         boolean aplica(String metodoPeticion, String rutaPeticion) {
-            return metodo.equalsIgnoreCase(metodoPeticion) && ruta.matcher(rutaPeticion).matches();
+            // Un HEAD ejecuta el mismo controlador que el GET.
+            String equivalente = "HEAD".equalsIgnoreCase(metodoPeticion) ? "GET" : metodoPeticion;
+            return metodo.equalsIgnoreCase(equivalente) && ruta.matcher(rutaPeticion).matches();
         }
     }
 
     static final List<Regla> REGLAS = List.of(
+            // LoginRateLimiter cuenta por cuenta; esta regla frena a quien prueba una contraseña en muchas.
+            new Regla("acceso", "POST", Pattern.compile("^/api/(usuarios|trabajadores|admin)/login$"), 30, CUARTO_DE_HORA),
+            new Regla("perfil", "PUT", Pattern.compile("^/api/usuarios/\\d+$"), 20, HORA),
             new Regla("registro", "POST", Pattern.compile("^/api/usuarios$"), 5, HORA),
             new Regla("pujas", "POST", Pattern.compile("^/api/pujas(-sorteo)?$"), 30, MINUTO),
             new Regla("recarga", "PATCH", Pattern.compile("^/api/usuarios/\\d+/recargar-saldo$"), 10, HORA),

@@ -45,17 +45,9 @@ public class TrabajadorController {
             HttpServletRequest request) {
         Long solicitanteId = identidad(authenticatedSubject);
         // Limita los intentos con la contraseña actual por si alguien usa un token robado.
-        String key = loginRateLimiter.key("worker-cuenta", authenticatedSubject, request.getRemoteAddr());
-        loginRateLimiter.assertAllowed(key);
-        final TrabajadorResponseDTO actualizado;
-        try {
-            actualizado = trabajadorService.actualizarTrabajador(solicitanteId, datos);
-        } catch (ContrasenaActualIncorrectaException exception) {
-            loginRateLimiter.recordFailure(key);
-            throw exception;
-        }
-        loginRateLimiter.reset(key);
-        return actualizado;
+        return loginRateLimiter.ejecutar("worker-cuenta", authenticatedSubject, request.getRemoteAddr(),
+                ContrasenaActualIncorrectaException.class,
+                () -> trabajadorService.actualizarTrabajador(solicitanteId, datos));
     }
 
     // Consultar la propia cuenta (GET)
@@ -76,16 +68,9 @@ public class TrabajadorController {
 
     @PostMapping("/login")
     public Map<String, String> login(@Valid @RequestBody LoginTrabajadorDTO loginDTO, HttpServletRequest request) {
-        String key = loginRateLimiter.key("worker", loginDTO.getIdentificador(), request.getRemoteAddr());
-        loginRateLimiter.assertAllowed(key);
-        String token;
-        try {
-            token = trabajadorService.login(loginDTO);
-        } catch (AuthenticationFailedException exception) {
-            loginRateLimiter.recordFailure(key);
-            throw exception;
-        }
-        loginRateLimiter.reset(key);
+        String token = loginRateLimiter.ejecutar("worker", loginDTO.getIdentificador(), request.getRemoteAddr(),
+                AuthenticationFailedException.class, () -> trabajadorService.login(loginDTO));
+
         Map<String, String> response = new HashMap<>();
         response.put("token", token);
         return response;

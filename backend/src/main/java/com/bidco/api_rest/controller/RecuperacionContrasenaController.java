@@ -21,6 +21,8 @@ public class RecuperacionContrasenaController {
     private static final String MENSAJE_SOLICITUD =
             "Si existe una cuenta con ese correo, recibirás un enlace para restablecer la contraseña.";
 
+    private static final int MAX_SOLICITUDES = 5;
+
     private final RecuperacionContrasenaService service;
     private final LoginRateLimiter rateLimiter;
 
@@ -32,13 +34,12 @@ public class RecuperacionContrasenaController {
     @PostMapping("/recuperar-contrasena")
     public ResponseEntity<Map<String, String>> solicitar(
             @Valid @RequestBody RecuperarContrasenaDTO dto, HttpServletRequest request) {
-        // Cada solicitud cuenta como intento, por correo y por IP, para evitar el envío masivo de correos.
-        String porCorreo = rateLimiter.key("recuperar", dto.getCorreo(), request.getRemoteAddr());
+        // Cada solicitud cuenta como intento, por IP y por correo (venga de donde venga), para evitar el envío
+        // masivo de correos y que se use la función para llenar el buzón de otra persona.
+        String porCorreo = rateLimiter.key("recuperar", dto.getCorreo(), "*");
         String porIp = rateLimiter.key("recuperar-ip", "", request.getRemoteAddr());
-        rateLimiter.assertAllowed(porCorreo);
-        rateLimiter.assertAllowed(porIp);
-        rateLimiter.recordFailure(porCorreo);
-        rateLimiter.recordFailure(porIp);
+        rateLimiter.consumir(porIp, MAX_SOLICITUDES);
+        rateLimiter.consumir(porCorreo, MAX_SOLICITUDES);
 
         service.solicitar(dto.getCorreo());
         return ResponseEntity.accepted().body(Map.of("mensaje", MENSAJE_SOLICITUD));

@@ -32,16 +32,8 @@ public class AdminController {
             @Valid @RequestBody AdminLoginDTO dto,
             HttpServletRequest request
     ) {
-        String key = loginRateLimiter.key("admin", dto.getUsername(), request.getRemoteAddr());
-        loginRateLimiter.assertAllowed(key);
-        final Trabajador admin;
-        try {
-            admin = adminService.login(dto);
-        } catch (AuthenticationFailedException exception) {
-            loginRateLimiter.recordFailure(key);
-            throw exception;
-        }
-        loginRateLimiter.reset(key);
+        Trabajador admin = loginRateLimiter.ejecutar("admin", dto.getUsername(), request.getRemoteAddr(),
+                AuthenticationFailedException.class, () -> adminService.login(dto));
         // La sesión se crea solo tras autenticarse (cada una es una fila en la base de datos) y siempre desde
         // cero, para que no se pueda fijar de antemano su identificador.
         cerrarSesion(request);

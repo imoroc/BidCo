@@ -199,4 +199,27 @@ class RateLimitFilterTest {
             assertEquals(200, enviar("POST", "/api/usuarios", "10.0.0.1").getStatus());
         }
     }
+
+    @Test
+    void probarMuchasCuentasDesdeUnaIpSeLimitaEntreTodosLosAccesos() throws Exception {
+        String[] accesos = {"/api/usuarios/login", "/api/trabajadores/login", "/api/admin/login"};
+        for (int i = 0; i < 30; i++) {
+            if (i == GENERAL_POR_MINUTO) {
+                reloj.avanzar(Duration.ofMinutes(1));
+            }
+            assertEquals(200, enviar("POST", accesos[i % accesos.length], "10.0.0.1").getStatus());
+        }
+
+        assertEquals(429, enviar("POST", accesos[0], "10.0.0.1").getStatus());
+        assertEquals(200, enviar("POST", accesos[0], "10.0.0.2").getStatus());
+    }
+
+    @Test
+    void unHeadGastaElMismoCupoQueElGet() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            enviar("HEAD", "/api/usuarios/7/exportar", "10.0.0.1");
+        }
+
+        assertEquals(429, enviar("GET", "/api/usuarios/7/exportar", "10.0.0.1").getStatus());
+    }
 }

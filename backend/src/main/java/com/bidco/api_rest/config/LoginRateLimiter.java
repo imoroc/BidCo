@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
  * Limita los intentos fallidos de inicio de sesión, de cambio de contraseña y de
@@ -30,6 +31,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public class LoginRateLimiter {
 
     static final int MAX_FAILURES = 5;
+    /** Tope por cuenta sumando todas las direcciones: frena un ataque repartido entre muchas IP. */
+    static final int MAX_POR_CUENTA = 50;
     static final Duration WINDOW = Duration.ofMinutes(15);
     private static final int MAX_TRACKED_KEYS = 10_000;
 
@@ -50,6 +53,69 @@ public class LoginRateLimiter {
         return scope + ":" + id + "@" + remoteAddress;
     }
 
+    /**
+     * Ejecuta una comprobación de contraseña contando el intento antes de hacerla: así un aluvión de peticiones
+     * simultáneas no pasa entero mientras la primera aún no ha fallado. Un acierto borra los fallos de esa
+     * dirección; los de la cuenta se conservan, porque pueden ser de un ataque en curso. Un error que no sea de
+     * credenciales no cuenta.
+     *
+     * @param fallo excepción con la que la operación avisa de que las credenciales no son correctas
+     */
+    public <T> T ejecutar(String ambito, String identificador, String direccion,
+                          Class<? extends RuntimeException> fallo, Supplier<T> operacion) {
+        String porDireccion = key(ambito, identificador, direccion);
+        String porCuenta = key(ambito, identificador, "*");
+        consumir(porDireccion, MAX_FAILURES);
+        try {
+            consumir(porCuenta, MAX_POR_CUENTA);
+        } catch (TooManyRequestsException e) {
+            devolver(porDireccion);
+            throw e;
+        }
+        try {
+            T resultado = operacion.get();
+            reset(porDireccion);
+            devolver(porCuenta);
+            return resultado;
+        } catch (RuntimeException e) {
+            if (!fallo.isInstance(e)) {
+                devolver(porDireccion);
+                devolver(porCuenta);
+            }
+            throw e;
+        }
+    }
+
+    /** Comprueba y cuenta un intento en un solo paso. */
+    public void consumir(String key, int maximo) {
+        limpiarSiHaceFalta();
+        Instant now = clock.instant();
+        attempts.compute(key, (clave, actual) -> {
+            if (actual == null || isExpired(actual)) {
+                return new Attempts(1, now);
+            }
+            if (actual.failures() >= maximo) {
+                throw demasiados();
+            }
+            return new Attempts(actual.failures() + 1, actual.windowStart());
+        });
+    }
+
+    private void devolver(String key) {
+        attempts.computeIfPresent(key, (clave, actual) ->
+                actual.failures() <= 1 ? null : new Attempts(actual.failures() - 1, actual.windowStart()));
+    }
+
+    private static TooManyRequestsException demasiados() {
+        return new TooManyRequestsException("Demasiados intentos fallidos. Inténtalo de nuevo en unos minutos.");
+    }
+
+    private void limpiarSiHaceFalta() {
+        if (attempts.size() > MAX_TRACKED_KEYS) {
+            attempts.entrySet().removeIf(entry -> isExpired(entry.getValue()));
+        }
+    }
+
     public void assertAllowed(String key) {
         Attempts current = attempts.get(key);
         if (current == null) {
@@ -60,14 +126,12 @@ public class LoginRateLimiter {
             return;
         }
         if (current.failures() >= MAX_FAILURES) {
-            throw new TooManyRequestsException("Demasiados intentos fallidos. Inténtalo de nuevo en unos minutos.");
+            throw demasiados();
         }
     }
 
     public void recordFailure(String key) {
-        if (attempts.size() > MAX_TRACKED_KEYS) {
-            attempts.entrySet().removeIf(entry -> isExpired(entry.getValue()));
-        }
+        limpiarSiHaceFalta();
         Instant now = clock.instant();
         attempts.merge(key, new Attempts(1, now), (old, ignored) ->
                 isExpired(old) ? new Attempts(1, now) : new Attempts(old.failures() + 1, old.windowStart()));
