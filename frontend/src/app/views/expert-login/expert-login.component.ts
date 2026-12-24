@@ -1,10 +1,15 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
+import { switchMap } from 'rxjs';
 
 import { FormsModule } from '@angular/forms';
 import { FooterComponent } from '../../components/footer/footer.component';
 import { AuthExpertService } from '../../services/auth.expert.service';
-import { SesionStore } from '../../services/sesion.store';
+import { AuthService } from '../../services/auth.service';
+import { SesionActivaService } from '../../services/sesion-activa.service';
+import { ToastService } from '../../services/toast.service';
+import { EnvioUnico } from '../../utils/envio';
+import { mensajeDeAcceso } from '../../utils/errores-api';
 
 @Component({
   selector: 'app-expert-login',
@@ -18,30 +23,38 @@ export class ExpertLoginComponent {
     password: string = '';
     remember: boolean = false;
     loginError: string = '';
+    readonly envio = new EnvioUnico();
 
-    constructor(private auth: AuthExpertService, private router: Router, private sesion: SesionStore) {}
+    constructor(
+        private expertAuth: AuthExpertService,
+        private auth: AuthService,
+        private sesionActiva: SesionActivaService,
+        private toast: ToastService,
+        private router: Router
+    ) {}
+
+    /** Hay una sesión de usuario abierta, que se cerrará al entrar como experto. */
+    get haySesionDeUsuario(): boolean {
+        return this.auth.isLoggedIn();
+    }
 
     login() {
-        const loginData = {
-            identificador: this.email,
+        const cierraUsuario = this.haySesionDeUsuario;
+        this.loginError = '';
+        this.envio.enviar(() => this.expertAuth.loginExpert({
+            identificador: this.email.trim(),
             contraseña: this.password,
             rol: true
-        };
-
-        this.auth.loginExpert(loginData).subscribe({
-            next: (data) => {
-                // data.token contiene el JWT generado en el backend
-                if (this.remember) {
-                    this.sesion.guardarTokenExperto(data.token);
+        }).pipe(
+            switchMap(({ token }) => this.sesionActiva.entrarComoExperto(token, this.remember))
+        ), {
+            next: () => {
+                if (cierraUsuario) {
+                    this.toast.info('Has entrado como experto y se ha cerrado tu sesión de usuario.');
                 }
-                // Decodificamos el token y cargamos el perfil completo
-                this.auth.setExpertFromToken(data.token);
                 this.router.navigateByUrl('/auction');
             },
-            error: (err) => {
-                console.error("Error en login:", err);
-                this.loginError = "Credenciales incorrectas. Revisa tu identificador y contraseña.";
-            }
+            error: (err) => this.loginError = mensajeDeAcceso(err)
         });
     }
 }

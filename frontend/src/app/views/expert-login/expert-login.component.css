@@ -2,3 +2,4 @@
 .auth-card { max-width: 450px; }
 .brand-title { font-size: 2.25rem; }
 .form-options { justify-content: flex-start; }
+.aviso-sesion { margin-bottom: var(--espacio-5); padding: var(--espacio-3) var(--espacio-4); font-size: var(--texto-sm); line-height: 1.4; color: var(--color-texto); background: var(--color-info-fondo); border-radius: var(--radio-md); }
