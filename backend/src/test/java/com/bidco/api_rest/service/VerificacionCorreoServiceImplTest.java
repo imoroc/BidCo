@@ -2,10 +2,13 @@ package com.bidco.api_rest.service;
 
 import com.bidco.api_rest.exception.ServicioNoDisponibleException;
 import com.bidco.api_rest.model.TokenVerificacionCorreo;
+import com.bidco.api_rest.config.RelojManual;
+import com.bidco.api_rest.config.RequestRateLimiter;
 import com.bidco.api_rest.model.Usuario;
 import com.bidco.api_rest.repository.TokenVerificacionCorreoRepository;
 import com.bidco.api_rest.repository.UsuarioRepository;
 import com.bidco.api_rest.service.contract.EmailService;
+import com.bidco.api_rest.service.impl.EnvioCorreo;
 import com.bidco.api_rest.service.impl.VerificacionCorreoServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,7 +44,7 @@ class VerificacionCorreoServiceImplTest {
         service = new VerificacionCorreoServiceImpl(
                 usuarioRepository,
                 tokenRepository,
-                emailService,
+                new EnvioCorreo(emailService, new RequestRateLimiter(new RelojManual())),
                 Clock.fixed(AHORA, ZoneId.of("Europe/Madrid")),
                 "https://bid-co.vercel.app/");
     }
