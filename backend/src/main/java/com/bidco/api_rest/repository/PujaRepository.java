@@ -39,12 +39,13 @@ public interface PujaRepository extends JpaRepository<Puja, Long> {
     BigDecimal findImporteMaximoDe(@Param("subastaId") Long subastaId, @Param("usuarioId") Long usuarioId);
 
     @Query("SELECT p FROM Puja p LEFT JOIN FETCH p.pujador WHERE p.subasta.subastaID = :subastaId "
-            + "ORDER BY p.importe DESC, p.pujaID DESC LIMIT 20")
+            + "ORDER BY p.importe DESC, p.pujaID ASC LIMIT 20")
     List<Puja> findHistorialBySubastaId(@Param("subastaId") Long subastaId);
 
     @Query("SELECT p FROM Puja p WHERE p.pujador.usuarioID = :usuarioID ORDER BY p.fecha DESC, p.pujaID DESC")
     List<Puja> findByUsuarioIdOrdenadas(@Param("usuarioID") Long usuarioID);
 
-    @Query("SELECT p.subasta FROM Puja p WHERE p.pujador.id = :usuarioId")
+    @Query("SELECT s FROM Subasta s WHERE EXISTS "
+            + "(SELECT 1 FROM Puja p WHERE p.subasta = s AND p.pujador.usuarioID = :usuarioId) ORDER BY s.subastaID DESC")
     List<Subasta> findSubastasByUsuarioId(@Param("usuarioId") Long usuarioId);
 }
