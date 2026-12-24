@@ -1,2 +1,6 @@
 /* Estructura, campos, botones y alertas: ver el kit de UI en styles.css */
 .brand-title { font-size: 2.75rem; }
+
+.demo { margin-top: var(--espacio-5); padding-top: var(--espacio-5); text-align: center; border-top: 1px solid var(--color-borde-suave); }
+.demo p { margin-bottom: var(--espacio-3); font-size: var(--texto-sm); line-height: 1.5; color: var(--color-texto-suave); }
+.demo button { width: 100%; }
