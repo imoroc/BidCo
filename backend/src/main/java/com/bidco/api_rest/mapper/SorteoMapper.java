@@ -33,7 +33,8 @@ public interface SorteoMapper {
     @Mapping(source = "puntosFinales", target = "puntosFinales")
     @Mapping(source = "imagen", target = "imagen")
     @Mapping(source = "categoria", target = "categoria")
-    @Mapping(source = "ganador", target = "ganador")
+    @Mapping(target = "tieneGanador", expression = "java(sorteo.getGanador() != null)")
+    @Mapping(target = "ganador", ignore = true)
     SorteoResponseDTO sorteoToSorteoResponseDTO(Sorteo sorteo);
 
     // Convertir Long a Trabajador

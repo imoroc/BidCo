@@ -12,6 +12,7 @@ import com.bidco.api_rest.repository.SorteoRepository;
 import com.bidco.api_rest.repository.UsuarioRepository;
 import com.bidco.api_rest.service.contract.CloudinaryService;
 import com.bidco.api_rest.service.contract.SorteoService;
+import com.bidco.api_rest.util.NombresDeUsuario;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -76,7 +77,15 @@ public class SorteoServiceImpl implements SorteoService {
     public SorteoResponseDTO buscarSorteoPorId(Long id) {
         Sorteo sorteo = sorteoRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("el Sorteo no existe"));
-        return sorteoMapper.sorteoToSorteoResponseDTO(sorteo);
+        return conGanador(sorteo);
+    }
+
+    private SorteoResponseDTO conGanador(Sorteo sorteo) {
+        SorteoResponseDTO datos = sorteoMapper.sorteoToSorteoResponseDTO(sorteo);
+        if (sorteo.getGanador() != null) {
+            datos.setGanador(NombresDeUsuario.enmascarar(usuarioRepository.findById(sorteo.getGanador()).orElse(null)));
+        }
+        return datos;
     }
 
     @Override
@@ -87,7 +96,7 @@ public class SorteoServiceImpl implements SorteoService {
 
         // El resultado de un sorteo es definitivo: no se puede volver a tirar.
         if (sorteo.getGanador() != null) {
-            return sorteoMapper.sorteoToSorteoResponseDTO(sorteo);
+            return conGanador(sorteo);
         }
 
         if (clock.instant().isBefore(sorteo.getFechaFin())) {
@@ -114,7 +123,7 @@ public class SorteoServiceImpl implements SorteoService {
             }
         }
 
-        return sorteoMapper.sorteoToSorteoResponseDTO(sorteo);
+        return conGanador(sorteo);
     }
 
     @Override

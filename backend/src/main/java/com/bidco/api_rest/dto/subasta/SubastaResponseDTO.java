@@ -17,11 +17,12 @@ public class SubastaResponseDTO {
     private Long creadorId;
     private String imagen;
     private String categoria;
-    private Long ganador;
+    /** Quién ha ganado no se publica: el ganador lo sabe por su cuenta y por correo. */
+    private boolean tieneGanador;
 
     public SubastaResponseDTO(Long subastaID, LocalDate fechaInicial, Instant fechaFinal, BigDecimal precioInicial,
                                BigDecimal precioFinal, boolean subastaNormal, String nombreArticulo,
-                               String descripcion, Long creadorId, String imagen, String categoria, Long ganador) {
+                               String descripcion, Long creadorId, String imagen, String categoria, boolean tieneGanador) {
         this.subastaID = subastaID;
         this.fechaInicial = fechaInicial;
         this.fechaFinal = fechaFinal;
@@ -33,7 +34,7 @@ public class SubastaResponseDTO {
         this.creadorId = creadorId;
         this.imagen = imagen;
         this.categoria = categoria;
-        this.ganador = ganador;
+        this.tieneGanador = tieneGanador;
     }
 
     public Long getSubastaID() {
@@ -124,11 +125,11 @@ public class SubastaResponseDTO {
         this.categoria = categoria;
     }
 
-    public Long getGanador() {
-        return ganador;
+    public boolean isTieneGanador() {
+        return tieneGanador;
     }
 
-    public void setGanador(Long ganador) {
-        this.ganador = ganador;
+    public void setTieneGanador(boolean tieneGanador) {
+        this.tieneGanador = tieneGanador;
     }
 }

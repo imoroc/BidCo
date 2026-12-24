@@ -14,6 +14,7 @@ import com.bidco.api_rest.service.impl.SorteoServiceImpl;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -86,6 +87,25 @@ class SorteoServiceImplTest {
         assertEquals(99L, s.getGanador());
         verifyNoInteractions(pujaSorteoRepository);
         verify(sorteoRepository, never()).save(any());
+    }
+
+    @Test
+    void elNombreDelGanadorSaleEnmascarado() {
+        UsuarioRepository usuarios = mock(UsuarioRepository.class);
+        SorteoServiceImpl conMapeo = new SorteoServiceImpl(sorteoRepository, Mappers.getMapper(SorteoMapper.class),
+                mock(PujaSorteoMapper.class), pujaSorteoRepository, usuarios, mock(CloudinaryService.class), Clock.systemUTC());
+        Usuario ganador = new Usuario();
+        ganador.setNombreUsuario("ana");
+        when(usuarios.findById(99L)).thenReturn(Optional.of(ganador));
+        Sorteo cerrado = sorteo(HOY.minusDays(1), 99L);
+        when(sorteoRepository.findById(ID)).thenReturn(Optional.of(cerrado));
+
+        SorteoResponseDTO datos = conMapeo.buscarSorteoPorId(ID);
+        assertTrue(datos.isTieneGanador());
+        assertEquals("a***", datos.getGanador());
+
+        ganador.setPrivacidadAnonimoPujas(true);
+        assertEquals("Anónimo", conMapeo.buscarSorteoPorId(ID).getGanador());
     }
 
     @Test

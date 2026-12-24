@@ -457,6 +457,15 @@ class UsuarioServiceImplTest {
     }
 
     @Test
+    void quienOcultaSuPerfilTampocoRevelaSuNombre() {
+        Usuario usuario = usuarioConClave("k".repeat(12));
+        usuario.setPrivacidadPerfilVisible(false);
+        when(usuarioRepository.findByNombreUsuario("ana")).thenReturn(Optional.of(usuario));
+
+        assertEquals("Anónimo", service.buscarPerfilPublicoPorNombreUsuario("ana").nombreUsuario());
+    }
+
+    @Test
     void unTokenRobadoNoBastaParaCambiarElCorreo() {
         Usuario usuario = usuarioConClave("k".repeat(12));
         String anterior = usuario.getCorreoElectronico();

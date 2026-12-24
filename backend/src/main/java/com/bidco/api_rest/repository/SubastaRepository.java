@@ -33,6 +33,9 @@ public interface SubastaRepository extends JpaRepository<Subasta, Long> {
     @Query("SELECT COUNT(s) FROM Subasta s WHERE s.creador.usuarioID = :usuarioID")
     int countCreatedBidsByUsuarioId(Long usuarioID);
 
+    @Query("SELECT s.subastaID FROM Subasta s WHERE s.ganador = :usuarioID ORDER BY s.subastaID")
+    List<Long> findIdsGanadasPor(@Param("usuarioID") Long usuarioID);
+
     // Subastas sin cerrar de un creador: aún en plazo, o vencidas con pujas a la espera de ganador.
     @Query("SELECT COUNT(s) FROM Subasta s WHERE s.creador.usuarioID = :usuarioID AND s.ganador IS NULL "
             + "AND (s.fechaFinal > :ahora OR EXISTS (SELECT 1 FROM Puja p WHERE p.subasta = s))")

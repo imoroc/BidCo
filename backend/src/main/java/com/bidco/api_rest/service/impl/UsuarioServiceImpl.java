@@ -7,6 +7,7 @@ import com.bidco.api_rest.exception.TooManyRequestsException;
 import com.bidco.api_rest.util.NombresDeUsuario;
 import com.bidco.api_rest.exception.ContrasenaActualIncorrectaException;
 import com.bidco.api_rest.dto.usuario.ExportacionDatosDTO;
+import com.bidco.api_rest.dto.usuario.GanadosDTO;
 import com.bidco.api_rest.dto.usuario.LoginDTO;
 import com.bidco.api_rest.dto.usuario.PerfilPublicoDTO;
 import com.bidco.api_rest.dto.usuario.PrivacidadDTO;
@@ -211,7 +212,8 @@ public class UsuarioServiceImpl implements UsuarioService {
     private PerfilPublicoDTO toPublicProfile(Usuario usuario) {
         // El nombre de quien pidió ser anónimo no sale del servidor: ocultarlo solo en la web lo dejaba a la vista
         // de cualquiera que mirase la respuesta.
-        boolean anonimo = Boolean.TRUE.equals(usuario.getPrivacidadAnonimoPujas());
+        boolean anonimo = Boolean.TRUE.equals(usuario.getPrivacidadAnonimoPujas())
+                || Boolean.FALSE.equals(usuario.getPrivacidadPerfilVisible());
         return new PerfilPublicoDTO(anonimo ? NombresDeUsuario.ANONIMO : usuario.getNombreUsuario(), anonimo);
     }
 
@@ -301,6 +303,11 @@ public class UsuarioServiceImpl implements UsuarioService {
                 sorteoRepository.countWonDrawsByUsuarioId(usuarioId),
                 0
         );
+    }
+
+    @Override
+    public GanadosDTO getGanados(Long usuarioId) {
+        return new GanadosDTO(subastaRepository.findIdsGanadasPor(usuarioId), sorteoRepository.findIdsGanadosPor(usuarioId));
     }
 
     @Override

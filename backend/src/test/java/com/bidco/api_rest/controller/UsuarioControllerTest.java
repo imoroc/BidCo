@@ -1,5 +1,6 @@
 package com.bidco.api_rest.controller;
 
+import com.bidco.api_rest.dto.usuario.GanadosDTO;
 import com.bidco.api_rest.config.LoginRateLimiter;
 import com.bidco.api_rest.dto.usuario.ExportacionDatosDTO;
 import com.bidco.api_rest.exception.AuthenticationFailedException;
@@ -103,6 +104,17 @@ class UsuarioControllerTest {
         mvc.perform(post("/api/usuarios/demo"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").value("token-de-prueba"));
+    }
+
+    @Test
+    void loQueHaGanadoCadaUnoSoloLoVeEl() throws Exception {
+        when(usuarioService.getGanados(USUARIO)).thenReturn(new GanadosDTO(List.of(4L), List.of(9L)));
+
+        mvc.perform(comoUsuario(get("/api/usuarios/7/ganados"), USUARIO))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subastas[0]").value(4))
+                .andExpect(jsonPath("$.sorteos[0]").value(9));
+        mvc.perform(comoUsuario(get("/api/usuarios/7/ganados"), OTRO_USUARIO)).andExpect(status().isForbidden());
     }
 
     @Test

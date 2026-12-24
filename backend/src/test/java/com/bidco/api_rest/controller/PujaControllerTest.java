@@ -7,6 +7,7 @@ import com.bidco.api_rest.exception.ForbiddenException;
 import com.bidco.api_rest.exception.GlobalExceptionHandler;
 import com.bidco.api_rest.mapper.SubastaMapper;
 import com.bidco.api_rest.service.contract.PujaService;
+import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -126,20 +127,23 @@ class PujaControllerTest {
     }
 
     @Test
-    void consultarLaPujaDeOtroUsuarioDevuelve403() throws Exception {
-        when(pujaService.buscarPujaPorId(11L, OTRO_USUARIO)).thenThrow(new ForbiddenException("No es tu puja"));
+    void consultarLaPujaDeOtroUsuarioDevuelve404() throws Exception {
+        when(pujaService.buscarPujaPorId(11L, OTRO_USUARIO)).thenThrow(new EntityNotFoundException("Puja no encontrada"));
 
         mvc.perform(get("/api/pujas/11").requestAttr(ATRIBUTO_USUARIO, OTRO_USUARIO))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isNotFound());
     }
 
     @Test
     void laPujaMasAltaSeConsultaSinIdentificarse() throws Exception {
-        when(pujaService.obtenerPujaMasAlta(5L)).thenReturn(puja("42"));
+        when(pujaService.obtenerPujaMasAlta(5L)).thenReturn(
+                new PujaHistorialDTO("a***", new BigDecimal("42"), LocalDate.of(2026, 11, 11)));
 
         mvc.perform(get("/api/pujas/mayor/5"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.importe").value(42));
+                .andExpect(jsonPath("$.importe").value(42))
+                .andExpect(jsonPath("$.pujador").value("a***"))
+                .andExpect(jsonPath("$.pujadorID").doesNotExist());
     }
 
     @Test

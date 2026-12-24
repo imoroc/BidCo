@@ -202,20 +202,16 @@ public class PujaServiceImpl implements PujaService {
 
     @Override
     public PujaResponseDTO buscarPujaPorId(Long id, Long usuarioId) {
-        Puja puja = pujaRepository.findById(id)
+        // Solo la ve quien la hizo. La de otra persona responde como si no existiera, para no revelar cuáles hay.
+        return pujaRepository.findById(id)
+                .filter(puja -> puja.getPujador() != null && puja.getPujador().getUsuarioID().equals(usuarioId))
+                .map(pujaMapper::pujaToPujaResponseDTO)
                 .orElseThrow(() -> new EntityNotFoundException("Puja no encontrada"));
-
-        // Las pujas de una subasta a ciegas en curso solo las ve quien las hizo.
-        boolean esPropia = puja.getPujador() != null && puja.getPujador().getUsuarioID().equals(usuarioId);
-        if (!esPropia) {
-            comprobarPujasVisibles(puja.getSubasta());
-        }
-
-        return pujaMapper.pujaToPujaResponseDTO(puja);
     }
 
     @Override
-    public PujaResponseDTO obtenerPujaMasAlta(Long subastaId) {
+    @Transactional(readOnly = true)
+    public PujaHistorialDTO obtenerPujaMasAlta(Long subastaId) {
         Subasta subasta = subastaRepository.findById(subastaId)
                 .orElseThrow(() -> new EntityNotFoundException("La subasta no existe"));
         comprobarPujasVisibles(subasta);
@@ -225,7 +221,7 @@ public class PujaServiceImpl implements PujaService {
             throw new EntityNotFoundException("No hay pujas para esta subasta");
         }
 
-        return pujaMapper.pujaToPujaResponseDTO(pujaMaxima);
+        return anonima(pujaMaxima);
     }
 
     @Override
@@ -241,7 +237,11 @@ public class PujaServiceImpl implements PujaService {
         comprobarPujasVisibles(subasta);
 
         return pujaRepository.findHistorialBySubastaId(subastaId).stream()
-                .map(p -> new PujaHistorialDTO(NombresDeUsuario.enmascarar(p.getPujador()), p.getImporte(), p.getFecha()))
+                .map(PujaServiceImpl::anonima)
                 .toList();
+    }
+
+    private static PujaHistorialDTO anonima(Puja puja) {
+        return new PujaHistorialDTO(NombresDeUsuario.enmascarar(puja.getPujador()), puja.getImporte(), puja.getFecha());
     }
 }

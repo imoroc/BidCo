@@ -11,7 +11,8 @@ public interface PujaService {
 
     PujaResponseDTO crearPuja(PujaCreateDTO pujaCreateDTO);
     PujaResponseDTO buscarPujaPorId(Long id, Long usuarioId);
-    public PujaResponseDTO obtenerPujaMasAlta(Long subastaId);
+    /** La puja más alta, con el pujador enmascarado. */
+    PujaHistorialDTO obtenerPujaMasAlta(Long subastaId);
     List<Subasta> obtenerSubastasPorUsuarioId(Long usuarioId);
 
     /** Las 20 pujas más altas de una subasta, con el pujador enmascarado. */

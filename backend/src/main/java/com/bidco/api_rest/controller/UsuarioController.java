@@ -4,6 +4,7 @@ import com.bidco.api_rest.config.LoginRateLimiter;
 import com.bidco.api_rest.dto.usuario.CambiarContrasenaDTO;
 import com.bidco.api_rest.dto.usuario.EliminarCuentaDTO;
 import com.bidco.api_rest.dto.usuario.ExportacionDatosDTO;
+import com.bidco.api_rest.dto.usuario.GanadosDTO;
 import com.bidco.api_rest.dto.usuario.LoginDTO;
 import com.bidco.api_rest.dto.usuario.PerfilPublicoDTO;
 import com.bidco.api_rest.dto.usuario.PrivacidadDTO;
@@ -134,6 +135,15 @@ public class UsuarioController {
             @RequestAttribute("authenticatedUserId") Long authenticatedUserId) {
         requireOwner(id, authenticatedUserId);
         return ResponseEntity.ok(usuarioService.getStats(id));
+    }
+
+    /** Las fichas no publican quién ha ganado: así la web puede avisar a cada persona de lo suyo. */
+    @GetMapping("/{id}/ganados")
+    public GanadosDTO getGanados(
+            @PathVariable Long id,
+            @RequestAttribute("authenticatedUserId") Long authenticatedUserId) {
+        requireOwner(id, authenticatedUserId);
+        return usuarioService.getGanados(id);
     }
 
     @PatchMapping("/{id}/recargar-saldo")
