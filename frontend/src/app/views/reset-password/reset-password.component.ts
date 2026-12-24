@@ -1,18 +1,20 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterModule } from '@angular/router';
+import { RouterModule } from '@angular/router';
 
 import { HeaderComponent } from '../../components/header/header.component';
 import { FooterComponent } from '../../components/footer/footer.component';
+import { CampoDirective, ErrorCampoComponent } from '../../components/error-campo/error-campo.component';
+import { ContrasenaNuevaDirective } from '../../directives/credenciales.directive';
 import { RecuperacionService, mensajeDeRecuperacion } from '../../services/recuperacion.service';
-
-const LONGITUD_MINIMA = 10;
+import { AYUDA_CONTRASENA, errorContrasena } from '../../utils/credenciales';
+import { leerTokenDelEnlace } from '../../utils/enlace-correo';
 
 @Component({
   selector: 'app-reset-password',
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: true,
-  imports: [FormsModule, RouterModule, HeaderComponent, FooterComponent],
+  imports: [FormsModule, RouterModule, HeaderComponent, FooterComponent, CampoDirective, ErrorCampoComponent, ContrasenaNuevaDirective],
   // Mismo aspecto que "Recuperar contraseña".
   styleUrl: '../../components/forgot-password/forgot-password.css',
   template: `
@@ -23,11 +25,11 @@ const LONGITUD_MINIMA = 10;
           <header class="auth-header">
             <h1 class="brand-title">BidCo</h1>
             <h2>Nueva contraseña</h2>
-            <p>Elige una contraseña de al menos {{ minimo }} caracteres.</p>
+            <p>Elige la contraseña con la que entrarás a partir de ahora.</p>
           </header>
 
           @if (hecho()) {
-            <div class="alert-success">
+            <div class="alert-success" role="status">
               <span>Contraseña actualizada. Ya puedes iniciar sesión con la nueva.</span>
             </div>
             <div class="auth-form">
@@ -45,12 +47,15 @@ const LONGITUD_MINIMA = 10;
               <div class="input-group">
                 <label for="contrasena">Nueva contraseña</label>
                 <input type="password" id="contrasena" name="contrasena" autocomplete="new-password"
-                       required [minlength]="minimo" maxlength="100" [(ngModel)]="contrasena" />
+                       required appCampo appContrasenaNueva #campoContrasena="ngModel"
+                       aria-describedby="contrasena-ayuda contrasena-error" [(ngModel)]="contrasena" />
+                <small id="contrasena-ayuda">{{ ayuda }}</small>
+                <app-error-campo [campo]="campoContrasena"></app-error-campo>
               </div>
               <div class="input-group">
                 <label for="repetir">Repite la contraseña</label>
                 <input type="password" id="repetir" name="repetir" autocomplete="new-password"
-                       required maxlength="100" [(ngModel)]="repetir" />
+                       required [(ngModel)]="repetir" />
               </div>
               @if (repetir && contrasena !== repetir) {
                 <p class="alert-error" role="alert">Las contraseñas no coinciden.</p>
@@ -71,20 +76,18 @@ const LONGITUD_MINIMA = 10;
   `
 })
 export class ResetPasswordComponent {
-  readonly minimo = LONGITUD_MINIMA;
-  readonly token: string;
+  readonly ayuda = AYUDA_CONTRASENA;
+  readonly token = leerTokenDelEnlace();
   contrasena = '';
   repetir = '';
   readonly enviando = signal(false);
   readonly hecho = signal(false);
   readonly error = signal('');
 
-  constructor(route: ActivatedRoute, private recuperacion: RecuperacionService) {
-    this.token = route.snapshot.queryParamMap.get('token') ?? '';
-  }
+  constructor(private recuperacion: RecuperacionService) {}
 
   valido(): boolean {
-    return this.contrasena.length >= LONGITUD_MINIMA && this.contrasena === this.repetir;
+    return errorContrasena(this.contrasena) === null && this.contrasena === this.repetir;
   }
 
   guardar() {

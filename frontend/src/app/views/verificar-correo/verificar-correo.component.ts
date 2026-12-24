@@ -1,10 +1,11 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
-import { ActivatedRoute, RouterModule } from '@angular/router';
+import { RouterModule } from '@angular/router';
 
 import { HeaderComponent } from '../../components/header/header.component';
 import { FooterComponent } from '../../components/footer/footer.component';
 import { AuthService } from '../../services/auth.service';
 import { UserService } from '../../services/user.service';
+import { leerTokenDelEnlace } from '../../utils/enlace-correo';
 
 type Estado = 'verificando' | 'verificado' | 'error';
 
@@ -57,8 +58,8 @@ export class VerificarCorreoComponent {
   readonly estado = signal<Estado>('verificando');
   readonly mensajeError = signal('');
 
-  constructor(route: ActivatedRoute, private userService: UserService, readonly authService: AuthService) {
-    const token = route.snapshot.queryParamMap.get('token') ?? '';
+  constructor(private userService: UserService, readonly authService: AuthService) {
+    const token = leerTokenDelEnlace();
     if (!token) {
       this.fallar('El enlace no es válido.');
       return;
@@ -67,7 +68,7 @@ export class VerificarCorreoComponent {
       next: () => {
         this.estado.set('verificado');
         // Si hay sesión abierta, el aviso de la cabecera debe desaparecer sin recargar.
-        this.authService.refrescarUsuario();
+        this.authService.refrescarPerfil();
       },
       error: (err) => this.fallar(
         err?.status === 400 && err.error?.message
