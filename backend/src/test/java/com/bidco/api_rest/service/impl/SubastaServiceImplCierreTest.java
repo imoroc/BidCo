@@ -1,5 +1,6 @@
 package com.bidco.api_rest.service.impl;
 
+import com.bidco.api_rest.config.RequestRateLimiter;
 import com.bidco.api_rest.mapper.PujaMapper;
 import com.bidco.api_rest.mapper.SubastaMapper;
 import com.bidco.api_rest.mapper.UsuarioMapper;
@@ -51,7 +52,7 @@ class SubastaServiceImplCierreTest {
         Clock reloj = Clock.fixed(Instant.parse("2026-11-10T10:00:00Z"), ZoneId.of("Europe/Madrid"));
         servicio = new SubastaServiceImpl(subastaRepository, mock(SubastaMapper.class), mock(UsuarioMapper.class),
                 usuarioRepository, pujaRepository, mock(PujaMapper.class), mock(CloudinaryService.class), avisos, mock(ComentarioRepository.class), reloj,
-                mock(PlatformTransactionManager.class));
+                mock(PlatformTransactionManager.class), new RequestRateLimiter(reloj));
 
         subasta = new Subasta();
         subasta.setSubastaNormal(true);
