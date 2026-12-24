@@ -58,7 +58,7 @@ class MigracionesTest {
         Number indices = (Number) em.createNativeQuery(
                 "SELECT COUNT(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname LIKE 'idx\\_%'")
                 .getSingleResult();
-        assertEquals(11, indices.intValue());
+        assertEquals(12, indices.intValue());
     }
 
     @Test

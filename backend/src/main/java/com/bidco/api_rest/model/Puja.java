@@ -23,6 +23,10 @@ public class Puja {
     @Column(nullable = false)
     private boolean ganadora;
 
+    /** Saldo del pujador que esta puja tiene retenido; 0 cuando se devuelve o se cobra. */
+    @Column(name = "importe_retenido", nullable = false)
+    private BigDecimal importeRetenido = BigDecimal.ZERO;
+
     @ManyToOne
     @JoinColumn(name = "usuario_id")
     private Usuario pujador;
@@ -90,5 +94,13 @@ public class Puja {
 
     public void setSubasta(Subasta subasta) {
         this.subasta = subasta;
+    }
+
+    public BigDecimal getImporteRetenido() {
+        return importeRetenido;
+    }
+
+    public void setImporteRetenido(BigDecimal importeRetenido) {
+        this.importeRetenido = importeRetenido;
     }
 }

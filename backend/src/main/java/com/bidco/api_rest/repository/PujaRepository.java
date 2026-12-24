@@ -3,6 +3,7 @@ package com.bidco.api_rest.repository;
 import com.bidco.api_rest.model.Puja;
 import com.bidco.api_rest.model.Subasta;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -26,8 +27,16 @@ public interface PujaRepository extends JpaRepository<Puja, Long> {
     @Query("DELETE FROM Puja p WHERE p.subasta.subastaID = :subastaId")
     void eliminarPorSubasta(@Param("subastaId") Long subastaId);
 
-    @Query("SELECT p FROM Puja p WHERE p.subasta.subastaID = :subastaId ORDER BY p.importe DESC LIMIT 1")
+    @Query("SELECT p FROM Puja p WHERE p.subasta.subastaID = :subastaId ORDER BY p.importe DESC, p.pujaID ASC LIMIT 1")
     Puja findTopBySubastaIdOrderByImporteDesc(Long subastaId);
+
+    /** Pujas de una subasta que todavía tienen saldo retenido. */
+    @Query("SELECT p FROM Puja p WHERE p.subasta.subastaID = :subastaId AND p.importeRetenido > 0")
+    List<Puja> findConSaldoRetenido(@Param("subastaId") Long subastaId);
+
+    /** Importe más alto que ha ofrecido un usuario en una subasta; null si no ha pujado. */
+    @Query("SELECT MAX(p.importe) FROM Puja p WHERE p.subasta.subastaID = :subastaId AND p.pujador.usuarioID = :usuarioId")
+    BigDecimal findImporteMaximoDe(@Param("subastaId") Long subastaId, @Param("usuarioId") Long usuarioId);
 
     @Query("SELECT p FROM Puja p LEFT JOIN FETCH p.pujador WHERE p.subasta.subastaID = :subastaId "
             + "ORDER BY p.importe DESC, p.pujaID DESC LIMIT 20")

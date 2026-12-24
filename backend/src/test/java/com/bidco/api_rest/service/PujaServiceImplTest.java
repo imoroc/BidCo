@@ -268,6 +268,8 @@ class PujaServiceImplTest {
         Puja pujaAnterior = new Puja();
         pujaAnterior.setPujador(anterior);
         pujaAnterior.setImporte(new BigDecimal("15"));
+        pujaAnterior.setImporteRetenido(new BigDecimal("15"));
+        when(pujaRepository.findConSaldoRetenido(1L)).thenReturn(List.of(pujaAnterior));
         when(subastaRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(s));
         when(pujaRepository.findTopBySubastaIdOrderByImporteDesc(1L)).thenReturn(pujaAnterior);
         when(usuarioRepository.findByIdForUpdate(anteriorId)).thenReturn(Optional.of(anterior));
@@ -398,5 +400,43 @@ class PujaServiceImplTest {
         when(subastaRepository.findById(1L)).thenReturn(Optional.empty());
 
         assertThrows(EntityNotFoundException.class, () -> service.obtenerHistorial(1L));
+    }
+
+    @Test
+    void alSuperarAlLiderDeUnaSubastaNormalSeLeDevuelveElSaldo() {
+        Usuario anterior = lideraAntes(subasta(true, HOY.minusDays(1), HOY.plusDays(5)), 7L);
+
+        service.crearPuja(dto("20"));
+
+        assertEquals(new BigDecimal("15"), anterior.getSaldo());
+    }
+
+    @Test
+    void enSubastaACiegasElSaldoDelLiderNoCambiaAlSuperarlo() {
+        Usuario anterior = lideraAntes(subasta(false, HOY.minusDays(1), HOY.plusDays(5)), 7L);
+
+        service.crearPuja(dto("20"));
+
+        assertEquals(new BigDecimal("0"), anterior.getSaldo());
+    }
+
+    @Test
+    void enSubastaACiegasSinSaldoSeRechazaIgualLidereONo() {
+        lideraAntes(subasta(false, HOY.minusDays(1), HOY.plusDays(5)), 7L);
+        when(usuarioRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(usuario(5L, "5")));
+
+        String sinLiderar = assertThrows(IllegalArgumentException.class, () -> service.crearPuja(dto("12"))).getMessage();
+        String liderando = assertThrows(IllegalArgumentException.class, () -> service.crearPuja(dto("20"))).getMessage();
+
+        assertEquals(sinLiderar, liderando);
+        verify(pujaRepository, never()).save(any());
+    }
+
+    @Test
+    void enSubastaACiegasHayQueSuperarLaPujaPropiaAnterior() {
+        lideraAntes(subasta(false, HOY.minusDays(1), HOY.plusDays(5)), 5L);
+        when(pujaRepository.findImporteMaximoDe(1L, 5L)).thenReturn(new BigDecimal("15"));
+
+        assertThrows(IllegalArgumentException.class, () -> service.crearPuja(dto("15")));
     }
 }

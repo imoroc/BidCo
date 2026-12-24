@@ -23,6 +23,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -147,7 +148,8 @@ class SubastaServiceImplModificacionTest {
         Puja puja = new Puja();
         puja.setPujador(pujador);
         puja.setImporte(new BigDecimal(importe));
-        when(pujaRepository.findTopBySubastaIdOrderByImporteDesc(ID)).thenReturn(puja);
+        puja.setImporteRetenido(new BigDecimal(importe));
+        when(pujaRepository.findConSaldoRetenido(ID)).thenReturn(List.of(puja));
         when(usuarioRepository.findByIdForUpdate(id)).thenReturn(Optional.of(pujador));
         return pujador;
     }

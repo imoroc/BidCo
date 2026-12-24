@@ -142,4 +142,43 @@ class SubastasIntegracionTest {
         // Quedan retenidas solo las diez pujas de 50.
         assertSaldo("500.00", lider);
     }
+
+    private void cerrar(Long id) {
+        Subasta subasta = subastaRepository.findById(id).orElseThrow();
+        subasta.setFechaFinal(Instant.now().minusSeconds(1));
+        subastaRepository.save(subasta);
+        subastas.asignarGanadorYActualizarPrecioFinal(id);
+    }
+
+    @Test
+    void enUnaSubastaACiegasTodosRetienenHastaElCierreYSoloPagaQuienGana() {
+        Long id = subasta(usuario("0"), false);
+        Long ana = usuario("500");
+        Long luis = usuario("500");
+        pujar(id, ana, "300");
+        pujar(id, luis, "200");
+        pujar(id, luis, "250");
+        assertSaldo("200.00", ana);
+        assertSaldo("250.00", luis);
+
+        cerrar(id);
+
+        assertSaldo("200.00", ana);
+        assertSaldo("500.00", luis);
+        assertEquals(ana, subastaRepository.findById(id).orElseThrow().getGanador());
+    }
+
+    @Test
+    void retirarUnaSubastaACiegasDevuelveElSaldoATodos() {
+        Long id = subasta(usuario("0"), false);
+        Long ana = usuario("500");
+        Long luis = usuario("500");
+        pujar(id, ana, "300");
+        pujar(id, luis, "200");
+
+        subastas.retirarPorModeracion(id, "Prueba");
+
+        assertSaldo("500.00", ana);
+        assertSaldo("500.00", luis);
+    }
 }
