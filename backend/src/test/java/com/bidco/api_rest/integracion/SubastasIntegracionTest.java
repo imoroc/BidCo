@@ -123,4 +123,23 @@ class SubastasIntegracionTest {
         assertEquals(new BigDecimal("10.00"), nueva.getPrecioFinal());
         assertEquals(null, nueva.getGanador());
     }
+
+    /** Dos subastas a la vez: a una le superan la puja (devolución) mientras en la otra puja de nuevo. */
+    @Test
+    void lasDevolucionesSimultaneasNoPierdenSaldo() throws Exception {
+        Long lider = usuario("1000");
+        Long rival = usuario("100000");
+        Long vendedor = usuario("0");
+        for (int i = 0; i < 10; i++) {
+            Long primera = subasta(vendedor, true);
+            Long segunda = subasta(vendedor, true);
+            pujar(primera, lider, "100");
+            CompletableFuture<Void> devolucion = CompletableFuture.runAsync(() -> pujar(primera, rival, "200"));
+            CompletableFuture<Void> otraPuja = CompletableFuture.runAsync(() -> pujar(segunda, lider, "50"));
+            CompletableFuture.allOf(devolucion, otraPuja).get(20, TimeUnit.SECONDS);
+        }
+
+        // Quedan retenidas solo las diez pujas de 50.
+        assertSaldo("500.00", lider);
+    }
 }

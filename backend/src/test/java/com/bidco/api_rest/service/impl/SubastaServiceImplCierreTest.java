@@ -102,7 +102,7 @@ class SubastaServiceImplCierreTest {
         puja.setPujador(pujador);
         puja.setImporte(new BigDecimal("55.00"));
         when(pujaRepository.findTopBySubastaIdOrderByImporteDesc(ID)).thenReturn(puja);
-        when(usuarioRepository.findById(3L)).thenReturn(Optional.of(pujador));
+        when(usuarioRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(pujador));
 
         servicio.asignarGanadorYActualizarPrecioFinal(ID);
 

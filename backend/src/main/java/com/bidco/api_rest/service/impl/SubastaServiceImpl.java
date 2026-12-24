@@ -250,7 +250,7 @@ public class SubastaServiceImpl implements SubastaService {
             return;
         }
 
-        Usuario user = usuarioRepository.findById(puja.getPujador().getUsuarioID())
+        Usuario user = usuarioRepository.findByIdForUpdate(puja.getPujador().getUsuarioID())
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
 
         user.setPuntos(user.getPuntos() + (subasta.isSubastaNormal() ? 100 : 200));

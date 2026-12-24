@@ -290,7 +290,7 @@ class UsuarioServiceImplTest {
     @Test
     void cambiarDeCorreoExigeVerificarElNuevo() {
         Usuario usuario = usuarioConClave("k".repeat(12));
-        when(usuarioRepository.findById(7L)).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(usuario));
         when(usuarioRepository.save(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
         when(verificacionCorreoService.disponible()).thenReturn(true);
 
@@ -303,7 +303,7 @@ class UsuarioServiceImplTest {
     @Test
     void conservarElMismoCorreoNoPideVerificarDeNuevo() {
         Usuario usuario = usuarioConClave("k".repeat(12));
-        when(usuarioRepository.findById(7L)).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(usuario));
         when(usuarioRepository.save(any())).thenAnswer(invocacion -> invocacion.getArgument(0));
         when(verificacionCorreoService.disponible()).thenReturn(true);
 
@@ -317,7 +317,7 @@ class UsuarioServiceImplTest {
     void cambiarLaContrasenaCierraLasOtrasSesionesYDevuelveUnTokenValido() {
         String clave = "k".repeat(12);
         Usuario usuario = usuarioConClave(clave);
-        when(usuarioRepository.findById(7L)).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(usuario));
         when(jwtUtil.generateToken("7", "USER", 1)).thenReturn("token-nuevo");
 
         String token = service.updatePassword(7L, clave, "n".repeat(12));
@@ -331,7 +331,7 @@ class UsuarioServiceImplTest {
     @Test
     void cambiarLaContrasenaConLaActualIncorrectaNoTocaLasSesiones() {
         Usuario usuario = usuarioConClave("k".repeat(12));
-        when(usuarioRepository.findById(7L)).thenReturn(Optional.of(usuario));
+        when(usuarioRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(usuario));
 
         assertThrows(ContrasenaActualIncorrectaException.class,
                 () -> service.updatePassword(7L, "z".repeat(12), "n".repeat(12)));

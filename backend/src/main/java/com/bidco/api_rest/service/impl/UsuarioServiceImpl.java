@@ -99,8 +99,9 @@ public class UsuarioServiceImpl implements UsuarioService {
     }
 
     @Override
+    @Transactional
     public UsuarioResponseDTO actualizarUsuario(Long id, UsuarioUpdateDTO dto) {
-        Usuario usuario = usuarioRepository.findById(id)
+        Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
 
         usuarioRepository.findByNombreUsuario(dto.getNombreUsuario())
@@ -184,7 +185,7 @@ public class UsuarioServiceImpl implements UsuarioService {
     @Override
     @Transactional
     public String updatePassword(Long id, String currentPassword, String newPassword) {
-        Usuario usuario = usuarioRepository.findById(id)
+        Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
 
         if (currentPassword == null || !passwordEncoder.matches(currentPassword, usuario.getContrasena())) {
@@ -213,8 +214,9 @@ public class UsuarioServiceImpl implements UsuarioService {
     }
 
     @Override
+    @Transactional
     public UsuarioResponseDTO actualizarPrivacidad(Long id, PrivacidadDTO dto) {
-        Usuario usuario = usuarioRepository.findById(id)
+        Usuario usuario = usuarioRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
         usuario.setPrivacidadAnonimoPujas(dto.getPrivacidadAnonimoPujas());
         usuario.setPrivacidadEstadisticas(dto.getPrivacidadEstadisticas());
