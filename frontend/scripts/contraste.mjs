@@ -19,7 +19,13 @@ function bloque(css, inicio) {
 
 function variables(texto) {
   const mapa = {};
-  for (const m of texto.matchAll(/--([\w-]+):([^;]+);/g)) mapa[m[1]] = m[2].trim();
+  for (const declaracion of texto.split(';')) {
+    const inicio = declaracion.indexOf('--');
+    const separador = declaracion.indexOf(':', inicio);
+    if (inicio >= 0 && separador > 0) {
+      mapa[declaracion.slice(inicio + 2, separador)] = declaracion.slice(separador + 1).trim();
+    }
+  }
   return mapa;
 }
 

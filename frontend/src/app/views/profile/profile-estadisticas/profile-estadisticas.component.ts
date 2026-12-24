@@ -24,7 +24,7 @@ export class ProfileEstadisticasComponent implements OnInit, AfterViewInit, OnDe
   createdDraws = 0;
   errorCarga = '';
 
-  private destroy$ = new Subject<void>();
+  private readonly destroy$ = new Subject<void>();
   private chart!: Chart;
 
   constructor(
