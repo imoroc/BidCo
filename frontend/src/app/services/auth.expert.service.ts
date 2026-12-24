@@ -74,7 +74,6 @@ export class AuthExpertService {
 
   // Actualiza el estado del usuario (además de guardar en localStorage)
   setExperto(user: ExpertoResponse): void {
-    console.log("Actualizando currentUser en AuthService:", user);
     this.currentUser.next(user);
     this.sesion.guardarPerfilExperto(user);
     this.setUserRole("expert");
