@@ -14,9 +14,10 @@ test.describe('Rutas públicas', () => {
     });
   }
 
-  test('la raíz redirige a las subastas', async ({ page }) => {
+  test('la portada lleva a las subastas', async ({ page }) => {
     await simularApi(page);
     await page.goto('/');
+    await page.getByRole('link', { name: 'Ver subastas' }).click();
     await expect(page).toHaveURL(/\/auction$/);
   });
 

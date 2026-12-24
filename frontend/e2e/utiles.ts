@@ -8,6 +8,7 @@ export const SUBASTAS = [
 ];
 
 export const RUTAS_PUBLICAS: ReadonlyArray<{ ruta: string; titulo: string }> = [
+  { ruta: '/', titulo: 'BidCo · Subastas y sorteos' },
   { ruta: '/auction', titulo: 'Subastas · BidCo' },
   { ruta: '/blind-auctions', titulo: 'Subastas a ciegas · BidCo' },
   { ruta: '/raffle', titulo: 'Sorteos · BidCo' },

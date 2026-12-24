@@ -25,6 +25,7 @@ BidCo es una aplicación desarrollada para la asignatura Servicios y Sistemas We
 
 ## Funcionalidades
 
+- **Portada:** presenta BidCo y muestra las cuatro subastas que cierran antes.
 - **Subastas normales:** la puja visible sube el precio; hay que superar la puja actual.
 - **Subastas a ciegas:** nadie ve las pujas hasta que termina; solo cuenta superar el precio base.
 - **Sorteos:** se participa aportando puntos; el ganador sale de un sorteo ponderado por los puntos aportados.

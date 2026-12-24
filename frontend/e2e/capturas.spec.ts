@@ -10,7 +10,7 @@ test.describe('Capturas', () => {
       await page.goto(ruta);
       await page.waitForLoadState('networkidle');
       await page.evaluate(() => document.fonts.ready);
-      const nombre = ruta.slice(1).replaceAll('/', '-');
+      const nombre = ruta.slice(1).replaceAll('/', '-') || 'inicio';
       const captura = await page.screenshot({ path: `e2e-resultados/capturas/${info.project.name}/${nombre}.png`, fullPage: true });
       expect(captura.byteLength).toBeGreaterThan(0);
     });

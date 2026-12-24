@@ -1,0 +1,63 @@
+<app-header></app-header>
+
+<main id="contenido" class="inicio">
+  <section class="portada">
+    <h1>Subastas en directo, a ciegas y sorteos</h1>
+    <p>Puja por artículos de segunda mano y de colección sin arriesgar nada: el saldo es virtual.</p>
+    <div class="acciones">
+      <a class="btn-primary" routerLink="/auction">Ver subastas</a>
+      @if (!sesion().conectado) {
+        <a class="enlace" routerLink="/register">Crear cuenta gratis</a>
+      } @else if (!sesion().esExperto) {
+        <a class="enlace" routerLink="/create-auction">Crear una subasta</a>
+      }
+    </div>
+  </section>
+
+  <section aria-labelledby="titulo-cierran">
+    <h2 id="titulo-cierran">Cierran antes</h2>
+    @if (destacadas().length > 0) {
+      <div class="rejilla">
+        @for (subasta of destacadas(); track subasta.subastaID) {
+          <a class="tarjeta" [routerLink]="['/auction/product', subasta.subastaID]">
+            <app-product-item [product]="subasta" [prioridad]="$first"></app-product-item>
+          </a>
+        }
+      </div>
+    } @else {
+      <p class="estado" role="status">
+        @if (listado.cargando()) {
+          Cargando subastas…
+        } @else if (listado.errorCarga()) {
+          No se han podido cargar las subastas. Inténtalo de nuevo en un momento.
+        } @else {
+          Ahora mismo no hay subastas abiertas.
+        }
+      </p>
+    }
+  </section>
+
+  <section aria-labelledby="titulo-participar">
+    <h2 id="titulo-participar">Tres formas de participar</h2>
+    <div class="rejilla secciones">
+      @for (seccion of secciones; track seccion.ruta) {
+        <a class="seccion" [routerLink]="seccion.ruta">
+          <h3>{{ seccion.titulo }}</h3>
+          <p>{{ seccion.texto }}</p>
+        </a>
+      }
+    </div>
+  </section>
+
+  <section aria-labelledby="titulo-pasos">
+    <h2 id="titulo-pasos">Cómo funciona</h2>
+    <ol class="pasos">
+      <li>Crea tu cuenta y verifica el correo.</li>
+      <li>Recarga saldo virtual desde tu perfil.</li>
+      <li>Puja. Si te superan en una subasta normal, recuperas el importe al momento.</li>
+    </ol>
+    <a class="enlace" routerLink="/ayuda">Más detalles en la ayuda</a>
+  </section>
+</main>
+
+<app-footer></app-footer>
