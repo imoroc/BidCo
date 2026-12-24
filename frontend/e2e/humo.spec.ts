@@ -26,4 +26,20 @@ test.describe('Rutas públicas', () => {
     await page.goto('/esta-ruta-no-existe');
     await expect(page).toHaveTitle('Página no encontrada · BidCo');
   });
+
+  test('un fichero que no existe responde 404 y no la aplicación', async ({ request }) => {
+    for (const ruta of ['/chunk-ANTERIOR.js', '/imagenes/no-existe.png', '/.well-known/no-existe']) {
+      expect((await request.get(ruta)).status(), ruta).toBe(404);
+    }
+  });
+
+  test('publica cómo avisar de un fallo de seguridad', async ({ request }) => {
+    const respuesta = await request.get('/.well-known/security.txt');
+    expect(respuesta.headers()['content-type']).toContain('text/plain');
+    const texto = await respuesta.text();
+    expect(texto).toContain('Contact: https://github.com/imoroc/BidCo/security/advisories/new');
+    // La norma (RFC 9116) pide renovarlo antes de que caduque, como mucho al año.
+    const caduca = Date.parse(/^Expires: (.+)$/m.exec(texto)![1]);
+    expect(caduca).toBeGreaterThan(Date.now());
+  });
 });
