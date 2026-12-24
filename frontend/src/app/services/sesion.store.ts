@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 
-/** Claves de localStorage de la sesión. Se mantienen para no cerrar las sesiones ya iniciadas. */
+/** Claves de la sesión en el navegador. Se mantienen para no cerrar las sesiones ya iniciadas. */
 const CLAVE_TOKEN_USUARIO = 'authToken';
 const CLAVE_TOKEN_EXPERTO = 'authTokenExpert';
 const CLAVE_PERFIL_USUARIO = 'authUser';
@@ -28,15 +28,25 @@ export class SesionStore {
   }
 
   tokenUsuario(): string | null {
-    return localStorage.getItem(CLAVE_TOKEN_USUARIO);
+    return sessionStorage.getItem(CLAVE_TOKEN_USUARIO) ?? localStorage.getItem(CLAVE_TOKEN_USUARIO);
   }
 
   tokenExperto(): string | null {
     return localStorage.getItem(CLAVE_TOKEN_EXPERTO);
   }
 
-  guardarTokenUsuario(token: string): void {
-    localStorage.setItem(CLAVE_TOKEN_USUARIO, token);
+  /**
+   * Con `recordar` la sesión sobrevive a cerrar el navegador; sin él dura lo que dure la pestaña.
+   * Si no se indica (p. ej. al renovar el token), se conserva donde ya estaba.
+   */
+  guardarTokenUsuario(token: string, recordar?: boolean): void {
+    const almacen = recordar === undefined ? this.almacenUsuario() : recordar ? localStorage : sessionStorage;
+    this.limpiarUsuario();
+    almacen.setItem(CLAVE_TOKEN_USUARIO, token);
+  }
+
+  private almacenUsuario(): Storage {
+    return sessionStorage.getItem(CLAVE_TOKEN_USUARIO) ? sessionStorage : localStorage;
   }
 
   guardarTokenExperto(token: string): void {
@@ -44,7 +54,7 @@ export class SesionStore {
   }
 
   perfilUsuario(): string | null {
-    return localStorage.getItem(CLAVE_PERFIL_USUARIO);
+    return this.almacenUsuario().getItem(CLAVE_PERFIL_USUARIO);
   }
 
   perfilExperto(): string | null {
@@ -52,7 +62,7 @@ export class SesionStore {
   }
 
   guardarPerfilUsuario(perfil: unknown): void {
-    localStorage.setItem(CLAVE_PERFIL_USUARIO, JSON.stringify(perfil));
+    this.almacenUsuario().setItem(CLAVE_PERFIL_USUARIO, JSON.stringify(perfil));
   }
 
   guardarPerfilExperto(perfil: unknown): void {
@@ -60,8 +70,10 @@ export class SesionStore {
   }
 
   limpiarUsuario(): void {
-    localStorage.removeItem(CLAVE_TOKEN_USUARIO);
-    localStorage.removeItem(CLAVE_PERFIL_USUARIO);
+    for (const almacen of [localStorage, sessionStorage]) {
+      almacen.removeItem(CLAVE_TOKEN_USUARIO);
+      almacen.removeItem(CLAVE_PERFIL_USUARIO);
+    }
   }
 
   limpiarExperto(): void {

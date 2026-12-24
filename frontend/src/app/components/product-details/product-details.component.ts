@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, EventEmitter, OnInit, Output, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HistorialPujasComponent } from '../historial-pujas/historial-pujas.component';
@@ -20,6 +20,11 @@ import { urlAbsoluta, urlCanonica } from '../../utils/seo';
   styleUrl: './product-details.component.css'
 })
 export class ProductDetailsComponent implements OnInit {
+    /** Cada cambio de precio o de cierre que llega en directo, para el panel de puja. */
+    @Output() readonly estadoCambiado = new EventEmitter<EstadoSubasta>();
+
+    /** true hasta que responde el servidor: se reserva el hueco de la ficha para que nada salte al llegar. */
+    cargando = true;
     productoSubasta!: SubastaResponseDto;
     productoSorteo!: SorteoResponseDto;
     nombreUsuario = '';
@@ -45,6 +50,7 @@ export class ProductDetailsComponent implements OnInit {
             case 'subasta':
                 this.productoService.getSubastaPorId(productId).subscribe({
                     next: (product) => {
+                        this.cargando = false;
                         this.productoSubasta = product;
                         this.precioActual = product.precioFinal;
                         this.cierre = product.fechaFinal;
@@ -58,12 +64,17 @@ export class ProductDetailsComponent implements OnInit {
                             },
                             error: () => this.nombreUsuario = 'Usuario'
                         });
-                    }
+                    },
+                    error: () => this.cargando = false
                 });
                 break;
             case 'sorteo':
                 this.productoService.getSorteoPorId(productId).subscribe({
-                    next: (product) => this.productoSorteo = product
+                    next: (product) => {
+                        this.cargando = false;
+                        this.productoSorteo = product;
+                    },
+                    error: () => this.cargando = false
                 });
                 break;
         }
@@ -108,6 +119,7 @@ export class ProductDetailsComponent implements OnInit {
     }
 
     private aplicarEstado(estado: EstadoSubasta): void {
+        this.estadoCambiado.emit(estado);
         if (estado.precioFinal !== null) {
             this.precioActual = estado.precioFinal;
         }

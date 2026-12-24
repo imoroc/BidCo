@@ -1,9 +1,20 @@
+@if (cargando) {
+  <div class="product-layout" role="status" aria-label="Cargando el artículo">
+    <div class="product-gallery hueco"></div>
+    <div class="product-info">
+      <div class="hueco hueco-titulo"></div>
+      <div class="hueco hueco-precio"></div>
+      <div class="hueco hueco-texto"></div>
+    </div>
+  </div>
+}
+
 @if (productoSubasta && (tipo === 'subasta' || tipo === 'ciega')) {
   <article class="product-layout">
     
     <div class="product-gallery">
       <span class="badge badge-auction">
-        @if(tipo === 'ciega') { Subasta a Ciegas } @else { Subasta Activa }
+        @if (productoSubasta.subastaNormal === false) { Subasta a Ciegas } @else { Subasta }
       </span>
       <img class="product-image" [src]="imagenFicha(productoSubasta.imagen)" [alt]="productoSubasta.nombreArticulo" fetchpriority="high" decoding="async">
     </div>
@@ -25,7 +36,7 @@
       }
 
       <div class="product-description">
-        <h3>Acerca de este artículo</h3>
+        <h2>Acerca de este artículo</h2>
         <p>{{ productoSubasta.descripcion }}</p>
       </div>
 
@@ -64,7 +75,7 @@
       </div>
 
       <div class="product-description">
-        <h3>Acerca de este sorteo</h3>
+        <h2>Acerca de este sorteo</h2>
         <p>{{ productoSorteo.descripcion }}</p>
       </div>
 

@@ -9,6 +9,9 @@
 .product-container { display: flex; flex-direction: column; gap: 64px; max-width: 1200px; margin: 0 auto; }
 .product-hero-layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--espacio-6); align-items: start; }
 
+.ficha-fallo { display: grid; justify-items: center; gap: var(--espacio-4); padding: var(--espacio-7) 0; text-align: center; }
+.ficha-fallo p { color: var(--color-texto-suave); }
+
 /* Tarjeta de puja */
 .action-card {
   padding: var(--espacio-6);

@@ -4,7 +4,7 @@
 
 .form-section { margin-bottom: var(--espacio-5); }
 
-.form-section h3 {
+.form-section h2 {
   margin-bottom: var(--espacio-4);
   padding-bottom: var(--espacio-2);
   font-size: var(--texto-sm);

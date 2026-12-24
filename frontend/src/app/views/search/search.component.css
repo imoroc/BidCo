@@ -80,7 +80,7 @@
   border: 1px dashed var(--color-borde);
 }
 
-.empty-state h3 {
+.empty-state h2 {
   font-size: 1.5rem;
   color: var(--color-texto-fuerte);
   margin: 24px 0 8px 0;

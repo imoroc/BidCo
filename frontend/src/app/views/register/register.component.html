@@ -1,7 +1,7 @@
 <app-header></app-header>
 
 <div class="auth-page-background">
-  <main class="auth-container">
+  <main id="contenido" class="auth-container">
     <div class="auth-card">
       <nav class="auth-tabs">
         <a routerLink="/login" class="auth-tab">Iniciar Sesión</a>
@@ -22,7 +22,7 @@
 
       <form id="registrationForm" (ngSubmit)="register(regForm)" #regForm="ngForm" novalidate>
         <div class="form-section">
-          <h3>Datos de Acceso</h3>
+          <h2>Datos de Acceso</h2>
           <div class="form-row">
             <div class="input-group">
               <label for="username">Usuario</label>
@@ -53,7 +53,7 @@
         </div>
 
         <div class="form-section">
-          <h3>Dirección de Envío</h3>
+          <h2>Dirección de Envío</h2>
           <div class="form-row">
             <div class="input-group">
               <label for="city">Ciudad</label>

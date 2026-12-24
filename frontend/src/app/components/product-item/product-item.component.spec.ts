@@ -25,7 +25,7 @@ describe('ProductItemComponent', () => {
       precioInicial: 10,
       precioFinal: 10,
       subastaNormal: true,
-      fechaFinal: '2099-01-01T00:00:00'
+      fechaFinal: new Date(Date.now() + 3 * 86_400_000).toISOString()
     };
     fixture.detectChanges();
   });

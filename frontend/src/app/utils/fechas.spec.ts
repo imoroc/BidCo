@@ -1,4 +1,4 @@
-import { MARGEN_CIERRE_MS, ahoraMs, cierreMs, estaVencida, hoyISO, mananaISO, ocultarVencidas, reiniciarReloj, sincronizarReloj } from './fechas';
+import { MARGEN_CIERRE_MS, ahoraMs, cierreMs, estaVencida, hoyISO, mananaISO, ocultarVencidas, reiniciarReloj, sincronizarReloj, textoCuentaAtras } from './fechas';
 
 type Caso = [descripcion: string, entrada: string, esperado: string];
 
@@ -128,6 +128,21 @@ describe('fechas', () => {
             expect(sincronizarReloj(null, ahora, ahora)).toBeFalse();
             expect(sincronizarReloj('no es una fecha', ahora, ahora)).toBeFalse();
             expect(sincronizarReloj(new Date(ahora).toUTCString(), ahora, ahora + 10_000)).toBeFalse();
+        });
+    });
+
+    describe('textoCuentaAtras', () => {
+        const DIA = 86_400_000;
+
+        it('muestra días, horas y minutos, y los segundos solo si se piden', () => {
+            const distancia = 2 * DIA + 3 * 3_600_000 + 4 * 60_000 + 5000;
+            expect(textoCuentaAtras(distancia)).toBe('2d 3h 4m');
+            expect(textoCuentaAtras(distancia, true)).toBe('2d 3h 4m 5s');
+        });
+
+        it('a partir de cien días solo muestra los días', () => {
+            expect(textoCuentaAtras(100 * DIA - 1)).toBe('99d 23h 59m');
+            expect(textoCuentaAtras(3047 * DIA + 1000, true)).toBe('3047 días');
         });
     });
 });

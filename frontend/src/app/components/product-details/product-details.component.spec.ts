@@ -114,4 +114,20 @@ describe('ProductDetailsComponent en directo', () => {
     f.destroy();
     expect(estados.observed).toBeFalse();
   });
+
+  it('comparte con el panel de puja cada cambio que llega en directo', () => {
+    const f = crear(subasta);
+    const recibidos: EstadoSubasta[] = [];
+    f.componentInstance.estadoCambiado.subscribe(estado => recibidos.push(estado));
+
+    estados.next({ precioFinal: 75, fechaFinal: futuro });
+
+    expect(recibidos).toEqual([{ precioFinal: 75, fechaFinal: futuro }]);
+  });
+
+  it('al llegar el artículo sustituye el hueco de carga', () => {
+    const f = crear(subasta);
+    expect(f.nativeElement.querySelector('.hueco')).toBeNull();
+    expect(f.nativeElement.querySelector('h1').textContent).toContain('Reloj');
+  });
 });

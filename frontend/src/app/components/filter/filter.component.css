@@ -13,16 +13,14 @@
 /* Se queda pegado bajo la cabecera mientras se recorre el listado */
 .filter-container {
   position: sticky;
-  top: var(--header-height, 74px);
-  max-height: calc(100vh - var(--header-height, 74px));
+  top: var(--header-height);
+  max-height: calc(100vh - var(--header-height));
   overflow-y: auto;
   padding: 24px;
-  font-family: 'Montserrat', sans-serif;
-  box-sizing: border-box;
 }
 
-.filter-container h2 {
-  margin: 0 0 20px 0;
+h2 {
+  margin-bottom: 20px;
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--color-marca);
@@ -30,7 +28,7 @@
   padding-bottom: 12px;
 }
 
-.filter-container form {
+form {
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -51,10 +49,10 @@
     padding: var(--espacio-4);
   }
 
-  .filter-container h2 { display: none; }
+  h2 { display: none; }
   .filter-toggle { width: 100%; }
-  .filter-container form:not(.abierto) { display: none; }
-  .filter-container form.abierto { margin-top: var(--espacio-4); }
+  form:not(.abierto) { display: none; }
+  form.abierto { margin-top: var(--espacio-4); }
 }
 
 @media (min-width: 881px) {
@@ -62,14 +60,12 @@
 }
 
 /* --- FIELDSETS Y LEYENDAS --- */
-.filter-container fieldset {
+fieldset {
   border: none;
-  padding: 0;
-  margin: 0;
 }
 
-.filter-container legend {
-  font-size: clamp(0.75rem, 1vw, 0.85rem);
+legend {
+  font-size: 0.8rem;
   margin-bottom: 12px;
   color: var(--color-texto-fuerte); 
   font-weight: 700;
@@ -116,11 +112,10 @@
   padding: 10px 6px; /* Padding elástico */
   border: 1px solid var(--color-borde);
   border-radius: 6px;
-  font-size: clamp(0.85rem, 1vw, 0.95rem);
+  font-size: 0.9rem;
   color: var(--color-texto-fuerte);
   background-color: var(--color-superficie);
   transition: all 0.2s ease;
-  box-sizing: border-box;
   font-family: inherit;
 }
 
@@ -162,7 +157,7 @@ input[type="number"]::-webkit-outer-spin-button {
   border-radius: 3px;
 }
 
-input[type="range"].thumb {
+.thumb {
   position: absolute;
   top: 12px; 
   left: 0;
@@ -171,11 +166,9 @@ input[type="range"].thumb {
   pointer-events: none;
   background: transparent;
   -webkit-appearance: none;
-  margin: 0;
-  outline: none;
 }
 
-input[type="range"].thumb::-webkit-slider-thumb {
+.thumb::-webkit-slider-thumb {
   pointer-events: all;
   -webkit-appearance: none;
   width: 20px;
@@ -189,11 +182,11 @@ input[type="range"].thumb::-webkit-slider-thumb {
   transition: transform 0.1s;
 }
 
-input[type="range"].thumb::-webkit-slider-thumb:hover {
+.thumb::-webkit-slider-thumb:hover {
   transform: scale(1.15);
 }
 
-input[type="range"].thumb::-moz-range-thumb {
+.thumb::-moz-range-thumb {
   pointer-events: all;
   width: 16px; 
   height: 16px;
@@ -220,16 +213,13 @@ input[type="range"].thumb::-moz-range-thumb {
   cursor: pointer;
 }
 
-.checkbox-group input[type="checkbox"] {
+.checkbox-group input {
   appearance: none;
-  -webkit-appearance: none;
   width: 20px; /* Tamaño fijo para que no se deforme el cuadrado */
   height: 20px;
   border: 2px solid var(--color-borde);
   border-radius: 4px;
   margin-right: 6px;
-  margin-left: 0;
-  margin-top: 0;
   cursor: pointer;
   position: relative;
   background-color: var(--color-superficie);
@@ -237,12 +227,12 @@ input[type="range"].thumb::-moz-range-thumb {
   flex-shrink: 0; 
 }
 
-.checkbox-group input[type="checkbox"]:checked {
+.checkbox-group input:checked {
   background-color: var(--color-marca);
   border-color: var(--color-marca);
 }
 
-.checkbox-group input[type="checkbox"]:checked::after {
+.checkbox-group input:checked::after {
   content: "";
   position: absolute;
   left: 5px;
@@ -256,16 +246,11 @@ input[type="range"].thumb::-moz-range-thumb {
 
 .checkbox-group label {
   cursor: pointer;
-  font-size: clamp(0.85rem, 1vw, 0.95rem); /* Texto elástico */
+  font-size: 0.9rem;
   color: var(--color-texto-medio);
   user-select: none;
 }
 
-.checkbox-group:hover input[type="checkbox"]:not(:checked) {
+.checkbox-group:hover input:not(:checked) {
   border-color: var(--color-marca); 
-}
-
-/* --- SELECT DE FECHA --- */
-.date-filter select {
-  cursor: pointer;
 }

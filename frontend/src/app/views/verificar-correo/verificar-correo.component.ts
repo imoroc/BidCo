@@ -20,7 +20,7 @@ type Estado = 'verificando' | 'verificado' | 'error';
   template: `
     <app-header></app-header>
     <div class="auth-page-background">
-      <main class="auth-container">
+      <main id="contenido" class="auth-container">
         <div class="auth-card">
           <header class="auth-header">
             <h1 class="brand-title">BidCo</h1>

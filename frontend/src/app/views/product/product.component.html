@@ -1,13 +1,25 @@
 <app-header></app-header>
 
 <div class="product-page-background">
-  <main class="product-container">
+  <main id="contenido" class="product-container">
     <div class="sr-only" aria-live="polite" aria-atomic="true">{{ anuncio }}</div>
 
+    @if (fallo) {
+      <section class="ficha-fallo" role="alert">
+        @if (fallo === 'no-encontrado') {
+          <h1>No encontramos este artículo</h1>
+          <p>Puede que se haya retirado o que el enlace no sea correcto.</p>
+        } @else {
+          <h1>No se ha podido cargar el artículo</h1>
+          <p>Comprueba tu conexión y vuelve a intentarlo en un momento.</p>
+        }
+        <a class="btn-primary" [routerLink]="isRaffle ? '/raffle' : '/auction'">{{ isRaffle ? 'Ver sorteos' : 'Ver subastas' }}</a>
+      </section>
+    } @else {
     <div class="product-hero-layout">
       
       <div class="details-column">
-        <app-product-details></app-product-details>
+        <app-product-details (estadoCambiado)="aplicarEstado($event)"></app-product-details>
       </div>
 
       @if (!(isRaffle && isExpert)) {
@@ -16,43 +28,43 @@
             
             @if (product) {
               <header class="card-header">
-                <span class="status-badge" [class.ended]="countdown === 'Finalizada'">
-                  {{ countdown === 'Finalizada' ? 'Cerrada' : 'En Curso' }}
+                <span class="status-badge" [class.ended]="finalizada">
+                  {{ finalizada ? 'Cerrada' : 'En Curso' }}
                 </span>
                 <h2 class="action-title">
-                  {{ isLoggedIn ? (isBlindAuction ? 'Subasta a Ciegas' : isRaffle ? 'Tus Puntos:' : countdown == 'Finalizada' ? 'Vendido Por:' : 'Precio Actual:') : 'Únete a BidCo' }}
+                  {{ tituloPanel }}
                 </h2>
                 
-                @if (isLoggedIn && !isBlindAuction) {
+                @if (isLoggedIn && (!isBlindAuction || finalizada)) {
                   <div class="main-price">
-                    {{ isRaffle ? user.puntos : (product.precioFinal | currency:'EUR':'symbol':'1.0-2') }}
+                    {{ isRaffle ? user?.puntos : (precioVigente | currency:'EUR':'symbol':'1.0-2') }}
                   </div>
                 }
               </header>
 
               <div class="auction-status">
-                @if (isLoggedIn && candidatoGanadorPuja && !isBlindAuction && !isRaffle && countdown !== 'Finalizada') {
+                @if (isLoggedIn && candidatoGanadorPuja && !isBlindAuction && !isRaffle && !finalizada) {
                   <div class="info-row highlight-row">
                     <span class="info-label">Puja más alta de:</span>
                     <span class="info-value">{{ candidatoGanadorPuja }}</span>
                   </div>
                 }
                 
-                @if (isLoggedIn && countdown === 'Finalizada') {
+                @if (isLoggedIn && finalizada) {
                   <div class="info-row winner-row">
                     <span class="info-label">Ganador oficial:</span>
-                    <span class="info-value">{{ isRaffle ? ganadorSorteo : candidatoGanadorPuja }}</span>
+                    <span class="info-value">{{ (isRaffle ? ganadorSorteo : candidatoGanadorPuja) ?? 'Sin participantes' }}</span>
                   </div>
                 }
                 
-                <div class="info-row time-row" [class.time-up]="countdown === 'Finalizada'">
+                <div class="info-row time-row" [class.time-up]="finalizada">
                   <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false" height="20" viewBox="0 -960 960 960" width="20" fill="currentColor"><path d="M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm-40-160h80v-146l106-106-56-56-130 130v178Zm40-160Z"/></svg>
                   <span class="info-label">Tiempo restante:</span>
                   <span class="info-value time-value" role="timer">{{ countdown }}</span>
                 </div>
               </div>
 
-              @if (isLoggedIn && !isExpert && countdown !== 'Finalizada') {
+              @if (isLoggedIn && !isExpert && !finalizada) {
                 <form class="bid-form" (ngSubmit)="onSubmit()">
                   <div class="input-wrapper">
                     <label for="cantidad" class="sr-only">{{ isRaffle ? 'Número de puntos a usar' : 'Importe de tu puja en euros' }}</label>
@@ -65,7 +77,7 @@
                       placeholder="{{ isRaffle ? 'Nº de puntos a usar' : 'Introduce tu puja' }}"
                       [ngModel]="cantidadPuja"
                       (ngModelChange)="cantidadPuja = $event; limpiarMensaje()"
-                      [min]="isRaffle ? product.puntosNecesarios : product.precioFinal"
+                      [min]="isRaffle ? product.puntosNecesarios : precioVigente"
                       [attr.aria-invalid]="mensaje?.tipo === 'error' ? 'true' : null"
                       [attr.aria-describedby]="mensaje ? 'mensaje-puja' : null"
                       required
@@ -90,8 +102,8 @@
 
             @if (!isLoggedIn) {
               <div class="login-prompt">
-                <p>Para poder ver el estado en tiempo real y participar, necesitas una cuenta.</p>
-                <a routerLink="/login" class="btn-primary">Iniciar Sesión</a>
+                <p>Para participar necesitas una cuenta. Es gratis y todo el dinero es virtual.</p>
+                <a routerLink="/login" [queryParams]="{ returnUrl: rutaActual }" class="btn-primary">Iniciar Sesión</a>
               </div>
             }
           </div>
@@ -99,7 +111,9 @@
       }
     </div>
 
-    @if (!isRaffle) {
+    }
+
+    @if (!isRaffle && !fallo) {
       <section class="expert-reviews-section">
         
         <header class="reviews-header">

@@ -130,6 +130,20 @@ export function estaVencida(fechaFinal: string | null | undefined, ahora: number
     return !Number.isNaN(cierre) && cierre <= ahora;
 }
 
+const DIA_MS = 86_400_000;
+
+/** Tiempo restante para leer de un vistazo: a más de cien días vista, las horas y los minutos solo estorban. */
+export function textoCuentaAtras(distanciaMs: number, conSegundos = false): string {
+    const dias = Math.floor(distanciaMs / DIA_MS);
+    if (dias >= 100) {
+        return `${dias} días`;
+    }
+    const horas = Math.floor((distanciaMs % DIA_MS) / 3_600_000);
+    const minutos = Math.floor((distanciaMs % 3_600_000) / 60_000);
+    const texto = `${dias}d ${horas}h ${minutos}m`;
+    return conSegundos ? `${texto} ${Math.floor((distanciaMs % 60_000) / 1000)}s` : texto;
+}
+
 /** Quita los vencidos de un listado, salvo que se pida mostrarlos. */
 export function ocultarVencidas<T>(
     items: T[],
