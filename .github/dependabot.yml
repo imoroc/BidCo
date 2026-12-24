@@ -16,6 +16,13 @@ updates:
         update-types:
           - minor
           - patch
+      # Los grupos anteriores no cubren las actualizaciones de seguridad: sin este, Angular se sube paquete a
+      # paquete y las versiones dejan de coincidir.
+      angular-seguridad:
+        applies-to: security-updates
+        patterns:
+          - "@angular/*"
+          - "@angular-devkit/*"
       testing:
         patterns:
           - "jasmine*"
