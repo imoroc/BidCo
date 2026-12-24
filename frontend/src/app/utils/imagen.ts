@@ -1,3 +1,6 @@
+/** Se muestra si un artículo no tiene foto: sin ella, `ngSrc` falla y deja a medias el listado entero. */
+export const IMAGEN_SIN_FOTO = '/icon-512.png';
+
 const TIPOS_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp'];
 const TAMANO_MAXIMO = 8 * 1024 * 1024;
 

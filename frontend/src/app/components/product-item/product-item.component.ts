@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, si
 import { environment } from '../../../environments/environment'; // Añade la importación
 import { TickerService } from '../../services/ticker.service';
 import { ahoraMs, cierreMs, textoCuentaAtras } from '../../utils/fechas';
+import { IMAGEN_SIN_FOTO } from '../../utils/imagen';
 
 @Component({
   selector: 'app-product-item',
@@ -16,6 +17,7 @@ export class ProductItemComponent implements OnInit {
     @Input() product: any;
     /** Solo la primera tarjeta de un listado: su imagen es la candidata a LCP y se carga con prioridad. */
     @Input() prioridad = false;
+    readonly imagenSinFoto = IMAGEN_SIN_FOTO;
     isBlindAuction: boolean = false;
     isRaffle: boolean = false;
 

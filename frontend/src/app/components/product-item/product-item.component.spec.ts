@@ -3,6 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { IMAGEN_SIN_FOTO } from '../../utils/imagen';
 import { ProductItemComponent } from './product-item.component';
 
 describe('ProductItemComponent', () => {
@@ -32,6 +33,14 @@ describe('ProductItemComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('muestra una imagen genérica si el artículo no tiene foto', () => {
+    const otra = TestBed.createComponent(ProductItemComponent);
+    otra.componentInstance.product = { ...component.product, imagen: null };
+    otra.detectChanges();
+
+    expect(otra.nativeElement.querySelector('img').src).toContain(IMAGEN_SIN_FOTO);
   });
 
   it('muestra la cuenta atrás en días, horas y minutos', () => {

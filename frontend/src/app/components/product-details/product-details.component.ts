@@ -11,6 +11,7 @@ import { cloudinaryLoader } from '../../utils/cloudinary-loader';
 import { jsonLdProducto, resumirDescripcion } from '../../utils/datos-estructurados';
 import { ZONA_HORARIA, cierreMs, estaVencida } from '../../utils/fechas';
 import { reintentarSiArranca } from '../../utils/reintentos';
+import { IMAGEN_SIN_FOTO } from '../../utils/imagen';
 import { urlAbsoluta, urlCanonica } from '../../utils/seo';
 
 @Component({
@@ -87,14 +88,14 @@ export class ProductDetailsComponent implements OnInit {
     }
 
     /** Foto de la ficha a 1200 px como máximo (sin ampliar), en el formato y calidad que mejor admita el navegador. */
-    imagenFicha(src: string): string {
-        return cloudinaryLoader({ src, width: 1200 });
+    imagenFicha(src: string | null): string {
+        return cloudinaryLoader({ src: src || IMAGEN_SIN_FOTO, width: 1200 });
     }
 
     /** Título, imagen y JSON-LD propios de la subasta (en una ciega solo se publica el precio base). */
     private publicarDatosSeo(product: SubastaResponseDto): void {
         const cierre = cierreMs(product.fechaFinal);
-        const imagen = urlAbsoluta(cloudinaryLoader({ src: product.imagen, width: 1200 }));
+        const imagen = urlAbsoluta(this.imagenFicha(product.imagen));
         const precio = product.subastaNormal === false || !(product.precioFinal > 0)
             ? product.precioInicial
             : product.precioFinal;
