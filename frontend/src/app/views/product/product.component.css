@@ -71,6 +71,18 @@
 .input-wrapper input:focus { outline: none; border-color: var(--color-marca); box-shadow: 0 0 0 3px var(--color-marca-halo); }
 .input-wrapper input[aria-invalid='true'] { border-color: var(--color-error); }
 
+.pujas-rapidas { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--espacio-2); }
+.pujas-rapidas button {
+  min-height: var(--objetivo-tactil);
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-marca);
+  background: var(--color-info-fondo);
+  border: 0;
+  border-radius: var(--radio-pill);
+  cursor: pointer;
+}
+
 .login-prompt { padding-top: var(--espacio-4); text-align: center; }
 .login-prompt p { margin-bottom: var(--espacio-4); font-size: var(--texto-sm); line-height: 1.5; color: var(--color-texto-suave); }
 

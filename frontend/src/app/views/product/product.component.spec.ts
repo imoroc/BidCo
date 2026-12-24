@@ -199,4 +199,11 @@ describe('ProductComponent con datos', () => {
     const enlace: HTMLAnchorElement = fixture.nativeElement.querySelector('.login-prompt a');
     expect(enlace.getAttribute('href')).toContain('/login?returnUrl=');
   });
+
+  it('los importes rápidos rellenan la puja sin enviarla', () => {
+    const c = crear({ usuario: { usuarioID: 2, saldo: 500 } });
+    fixture.nativeElement.querySelector('.pujas-rapidas button').click();
+    expect(c.cantidadPuja).toBe(55);
+    expect(productos.crearPuja).not.toHaveBeenCalled();
+  });
 });

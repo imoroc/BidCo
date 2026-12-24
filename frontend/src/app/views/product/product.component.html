@@ -83,6 +83,13 @@
                       required
                     >
                   </div>
+                  @if (!isRaffle) {
+                    <div class="pujas-rapidas" role="group" aria-label="Importes rápidos">
+                      @for (incremento of incrementos; track incremento) {
+                        <button type="button" (click)="pujaRapida(incremento)" [attr.aria-label]="'Pujar ' + (precioVigente + incremento) + ' euros'">+{{ incremento }} €</button>
+                      }
+                    </div>
+                  }
                   <button type="submit" class="btn-primary btn-large">
                     {{ isRaffle ? 'Participar en Sorteo' : 'Realizar Puja' }}
                   </button>

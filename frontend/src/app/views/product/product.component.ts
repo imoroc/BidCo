@@ -45,6 +45,7 @@ export class ProductComponent implements OnInit, OnDestroy {
     user: any;
     isLoggedIn = false;
     cantidadPuja: number | null = null;
+    readonly incrementos = [5, 10, 25];
     mensaje: { tipo: 'error' | 'exito'; texto: string } | null = null;
     errorFormulario = '';
     // Diálogo nativo: el navegador atrapa el foco, cierra con Escape y devuelve el foco al abrirlo.
@@ -87,6 +88,12 @@ export class ProductComponent implements OnInit, OnDestroy {
     /** Importe que hay que superar: la puja más alta o, si aún no hay ninguna visible, el precio base. */
     get precioVigente(): number {
         return Number(this.product.precioFinal) > 0 ? Number(this.product.precioFinal) : Number(this.product.precioInicial);
+    }
+
+    /** Rellena el importe; la puja solo se envía al confirmarla. */
+    pujaRapida(incremento: number) {
+        this.limpiarMensaje();
+        this.cantidadPuja = Math.round((this.precioVigente + incremento) * 100) / 100;
     }
 
     get finalizada(): boolean {
