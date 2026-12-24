@@ -87,6 +87,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 if (regla.aplica(metodo, ruta)) {
                     espera = limiter.tryAcquire(regla.nombre() + ":" + ip, regla.maximo(), regla.ventana());
                     if (espera > 0) {
+                        RegistroSeguridad.sospechoso("limite-" + regla.nombre(), null, ip);
                         break;
                     }
                 }

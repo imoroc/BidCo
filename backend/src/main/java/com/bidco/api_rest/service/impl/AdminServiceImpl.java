@@ -133,6 +133,7 @@ public class AdminServiceImpl implements AdminService {
 
         try {
             sorteoRepo.save(sorteo);
+            log.info("Sorteo {} creado por el administrador {}", sorteo.getSorteoID(), adminId);
         } catch (DataIntegrityViolationException e) {
             throw new IllegalArgumentException("Datos inválidos para sorteo", e);
         }

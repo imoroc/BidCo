@@ -1,6 +1,7 @@
 package com.bidco.api_rest.controller;
 
 import com.bidco.api_rest.config.LoginRateLimiter;
+import com.bidco.api_rest.config.RegistroSeguridad;
 import com.bidco.api_rest.dto.usuario.RecuperarContrasenaDTO;
 import com.bidco.api_rest.dto.usuario.RestablecerContrasenaDTO;
 import com.bidco.api_rest.service.contract.RecuperacionContrasenaService;
@@ -50,9 +51,11 @@ public class RecuperacionContrasenaController {
             service.restablecer(dto.getToken(), dto.getContrasena());
         } catch (IllegalArgumentException e) {
             rateLimiter.recordFailure(clave);
+            RegistroSeguridad.sospechoso("restablecer-fallido", null, request.getRemoteAddr());
             throw e;
         }
         rateLimiter.reset(clave);
+        RegistroSeguridad.normal("contrasena-restablecida", null, request.getRemoteAddr());
         return ResponseEntity.ok(Map.of("mensaje", "Contraseña actualizada. Ya puedes iniciar sesión."));
     }
 }

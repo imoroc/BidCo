@@ -1,6 +1,7 @@
 package com.bidco.api_rest.controller;
 
 import com.bidco.api_rest.config.LoginRateLimiter;
+import com.bidco.api_rest.config.RegistroSeguridad;
 import com.bidco.api_rest.dto.trabajador.LoginTrabajadorDTO;
 import com.bidco.api_rest.dto.trabajador.TrabajadorCreateDTO;
 import com.bidco.api_rest.dto.trabajador.TrabajadorResponseDTO;
@@ -33,8 +34,12 @@ public class TrabajadorController {
 
      // Registrar trabajador (POST)
     @PostMapping
-    public TrabajadorResponseDTO registrarTrabajador(@Valid @RequestBody TrabajadorCreateDTO trabajadorCreateDTO) {
-        return trabajadorService.registrarTrabajador(trabajadorCreateDTO);
+    public TrabajadorResponseDTO registrarTrabajador(@Valid @RequestBody TrabajadorCreateDTO trabajadorCreateDTO,
+                                                     HttpServletRequest request) {
+        TrabajadorResponseDTO nuevo = trabajadorService.registrarTrabajador(trabajadorCreateDTO);
+        RegistroSeguridad.normal(trabajadorCreateDTO.isExperto() ? "alta-experto" : "alta-administrador",
+                nuevo == null ? null : nuevo.getTrabajadorID(), request.getRemoteAddr());
+        return nuevo;
     }
 
     // Actualizar la propia cuenta (PUT)
