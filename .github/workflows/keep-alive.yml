@@ -24,8 +24,14 @@ jobs:
  
     steps:
       - name: Ping
+        env:
+          # La URL es pública: el secreto solo hace falta si el backend cambia de dirección.
+          BACKEND_URL: ${{ secrets.RENDER_BACKEND_URL || 'https://bidco-backend.onrender.com' }}
+        # Arrancar en frío puede llevar más de un minuto; si tras los reintentos no responde, el trabajo falla
+        # para que GitHub avise por correo.
         run: |
-          curl -sf "${{ secrets.RENDER_BACKEND_URL }}/api/ping" \
-            --max-time 60 \
-            --retry 2 \
-            || echo "Backend no responde (normal si está arrancando)"
+          curl -sSf "$BACKEND_URL/api/ping" \
+            --max-time 120 \
+            --retry 4 \
+            --retry-delay 15 \
+            --retry-all-errors

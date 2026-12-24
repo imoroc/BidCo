@@ -148,7 +148,7 @@ flowchart LR
     C -. sirve las imágenes .-> U
 ```
 
-El frontend es una aplicación de una sola página servida por Vercel. La API de Render guarda los datos en PostgreSQL, sube las imágenes a Cloudinary y envía el correo de recuperación con la API de Brevo. Render duerme el servicio gratuito tras un rato sin tráfico, por eso el frontend lo despierta al arrancar y un workflow (`keep-alive`) lo consulta cada 10 minutos.
+El frontend es una aplicación de una sola página servida por Vercel. La API de Render guarda los datos en PostgreSQL, sube las imágenes a Cloudinary y envía el correo de recuperación con la API de Brevo. Render duerme el servicio gratuito tras un rato sin tráfico, por eso el frontend lo despierta al arrancar y un workflow (`keep-alive`) lo consulta periódicamente (GitHub puede retrasar bastante las ejecuciones programadas).
 
 ## Modelo de datos
 
