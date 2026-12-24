@@ -30,11 +30,16 @@ public class TokenVerificacionCorreo {
     @Column(name = "expira_en", nullable = false)
     private Instant expiraEn;
 
+    /** Correo que confirma el enlace: si la cuenta ha cambiado a otro, el enlace no sirve. */
+    @Column(name = "correo")
+    private String correo;
+
     protected TokenVerificacionCorreo() {
     }
 
-    public TokenVerificacionCorreo(Long usuarioId, String tokenHash, Instant expiraEn) {
+    public TokenVerificacionCorreo(Long usuarioId, String correo, String tokenHash, Instant expiraEn) {
         this.usuarioId = usuarioId;
+        this.correo = correo;
         this.tokenHash = tokenHash;
         this.expiraEn = expiraEn;
     }
@@ -45,6 +50,10 @@ public class TokenVerificacionCorreo {
 
     public Long getUsuarioId() {
         return usuarioId;
+    }
+
+    public String getCorreo() {
+        return correo;
     }
 
     public String getTokenHash() {

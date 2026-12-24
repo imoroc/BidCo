@@ -54,6 +54,7 @@ public class VerificacionCorreoServiceImpl implements VerificacionCorreoService 
         String token = generarToken();
         tokenRepository.save(new TokenVerificacionCorreo(
                 usuario.getUsuarioID(),
+                usuario.getCorreoElectronico(),
                 RecuperacionContrasenaServiceImpl.hashDeToken(token),
                 clock.instant().plus(VALIDEZ)));
         enviarEnlace(usuario.getCorreoElectronico(), token);
@@ -68,12 +69,13 @@ public class VerificacionCorreoServiceImpl implements VerificacionCorreoService 
     }
 
     @Override
+    @Transactional
     public void reenviar(Long usuarioId) {
         if (!disponible()) {
             throw new ServicioNoDisponibleException(
                     "La verificación del correo no está disponible en este momento. Contacta con soporte.");
         }
-        Usuario usuario = usuarioRepository.findById(usuarioId)
+        Usuario usuario = usuarioRepository.findByIdForUpdate(usuarioId)
                 .orElseThrow(() -> new EntityNotFoundException("Usuario no encontrado"));
         if (!usuario.isCorreoVerificado()) {
             enviar(usuario);
@@ -90,6 +92,10 @@ public class VerificacionCorreoServiceImpl implements VerificacionCorreoService 
 
         Usuario usuario = usuarioRepository.findByIdForUpdate(registro.getUsuarioId())
                 .orElseThrow(() -> new IllegalArgumentException(ENLACE_INVALIDO));
+        // Se compara con la cuenta ya bloqueada: el correo puede haber cambiado desde que se envió el enlace.
+        if (!usuario.getCorreoElectronico().equals(registro.getCorreo())) {
+            throw new IllegalArgumentException(ENLACE_INVALIDO);
+        }
         usuario.setCorreoVerificado(true);
         usuarioRepository.save(usuario);
         // Un solo uso: se invalidan este y cualquier otro enlace pendiente de la cuenta.
